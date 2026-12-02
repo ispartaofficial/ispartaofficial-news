@@ -17,6 +17,9 @@ STATUSES = frozenset(('complete', 'published', 'already_published', 'outside_win
     'visual_review_missing', 'visual_review_stale', 'visual_review_unavailable',
     'editorial_review_required', 'editorial_copy_stale', 'event_metadata_stale',
     'duplicate_story', 'stale_parent', 'owner_excluded', 'awaiting_content_visual',
+    # Owner rules, 2 Dec 2026: no surveys; theatre as a story only. A held
+    # card, never a failure.
+    'survey_excluded', 'theatre_story_only',
     # 26 Nov 2026: a prepared card still showing a retired free AI scene waits
     # for the next research render (text card); never a failure.
     'article_scene_retired'))
