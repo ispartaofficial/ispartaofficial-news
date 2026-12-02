@@ -55,8 +55,12 @@ def event_story(value):
 
 
 def story_only(value):
-    """Owner decisions: a power cut (31 Oct), a revised event card (1 Nov) and a
-    new ticketed show (12 Nov) go out as a story and never wait for a feed slot."""
+    """Owner decisions: a power cut (31 Oct), a revised event card (1 Nov), a
+    new ticketed show (12 Nov) and theatre (2 Dec, a card queued with
+    `content_rules.STORY_ONLY`) go out as a story and never take a feed slot."""
+    from .content_rules import STORY_ONLY
+    if tuple(value.get('formats') or ()) == STORY_ONLY:
+        return True
     if value.get('category') == 'outage':
         return 'elektrik' in normalized(value.get('title', ''))
     return value.get('kind') == 'update' or event_story(value)
@@ -126,6 +130,9 @@ def outage_story_due(item, at):
             or start.astimezone(TZ).date() <= at.astimezone(TZ).date() + timedelta(days=1))
 
 
+SHOW_STORY_KINDS = ('announcement', 'reminder_3d', 'reminder_day')
+
+
 def outage_story_parents(store, at):
     """Today's and tomorrow's cuts, nearest area first.
 
@@ -136,7 +143,12 @@ def outage_story_parents(store, at):
     items = {i['id']: i for i in store.items()}
     ready = {p.get('parent_post_id') for p in store.posts()
              if p['status'] == 'prepared' and p.get('publish_format') == 'story'}
+    # A theatre announcement waits for its timetable slot, as its feed would,
+    # and one show gets one announcement or reminder story a day.
+    told = {p.get('item_id') for p in outage_story_claims(store, at) if p.get('kind') in SHOW_STORY_KINDS}
     parents = [p for p in store.posts() if p['status'] == 'prepared' and p['id'] in ready and story_only(p)
+               and parse_date(p['due_at']) <= at
+               and not (p.get('kind') in SHOW_STORY_KINDS and p.get('item_id') in told)
                and p.get('item_id') in items and outage_story_due(items[p['item_id']], at)]
     return prioritize(store, parents, at)
 
@@ -197,6 +209,9 @@ def post_reason(store, post, at):
     """A new delivery must still describe the original current occurrence."""
     if owner_exclusion(post):
         return 'owner_excluded'
+    from .content_rules import post_reason as rule_reason
+    if reason := rule_reason(post, {i['id']: i for i in store.items()}):
+        return reason
     if post.get('item_id'):
         item = next((i for i in store.items() if i['id'] == post['item_id']), None)
         if not item or item['revision'] != post.get('revision'):

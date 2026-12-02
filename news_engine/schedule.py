@@ -57,8 +57,14 @@ def prepare(store: Store, at: datetime, *, refresh_digests: bool = True):
             if post["status"] not in ("prepared", "blocked_source"):
                 continue
             references = post_references(post, current)
+            from .content_rules import post_reason as rule_reason
             from .publication_policy import post_reason
-            valid = (bool(references) and all(item and source_current(item, at, failed) for item in references)
+            if held := rule_reason(post, current):
+                # Owner rules (2 Dec 2026): a queued survey card stays
+                # unpublished with the reason; a theatre card queued as a feed
+                # post waits for its story-only rewrite below.
+                store.withhold(post["id"], held, at.isoformat())
+            valid = (not held and bool(references) and all(item and source_current(item, at, failed) for item in references)
                      and post_reason(store, post, at) is None)
             store.db.execute("UPDATE posts SET status=? WHERE id=?", ("prepared" if valid else "blocked_source", post["id"]))
     from .publication_policy import CLAIMED
@@ -69,6 +75,9 @@ def prepare(store: Store, at: datetime, *, refresh_digests: bool = True):
             store.withhold(item['id']+':editorial', reason, at.isoformat())
             continue
         if not source_current(item, at, failed):
+            continue
+        from .content_rules import reason as rule_reason
+        if rule_reason(item):
             continue
         if item["kind"] == "news":
             if at - parse_date(item["published_at"]) > timedelta(days=7):
@@ -154,11 +163,16 @@ def queue_item(store: Store, item: dict, kind: str, due: datetime, at: datetime)
     if kind == "reminder_3d" and days != 3:
         title = f"{days} gün kaldı: {event_title(item)}"
     key = digest(f"{item['id']}:{item['revision']}:{kind}")
+    from .content_rules import STORY_ONLY, theatre_like
+    # Owner rule (2 Dec 2026): theatre goes out as a story only.
+    formats = (list(STORY_ONLY) if theatre_like(item)
+               else ["carousel", "story"] if item["kind"] == "event" and item['category'] != 'outage'
+               else ["feed", "story"])
     post = {"id": key, "item_id": item["id"], "revision": item["revision"], "kind": kind,
                  "due_at": due.isoformat(), "title": title, "caption": caption(item, title),
                  "category": editorial_category(item), "source_urls": item["sources"],
                  "slides": [{"title": title, "body": slide_body(item)}],
-                 "created_at": at.isoformat(), "formats": ["carousel", "story"] if item["kind"] == "event" and item['category']!='outage' else ["feed", "story"]}
+                 "created_at": at.isoformat(), "formats": formats}
     if store.queue(post):
         return
     rows = store.rows("SELECT payload,status,revision FROM posts WHERE id=?", (key,))
@@ -246,11 +260,12 @@ def prepare_digest(store: Store, at: datetime, kind: str, days: int):
         period = at.strftime("%Y-%m")
         title = "Isparta ve Çevresi Etkinlik Takvimi"
     failed = blocked_sources(store)
+    from .content_rules import feed_reason
     # Short festivals can remain in an edition after their first day. A long
     # program/annual series is not evidence of a continuous current occurrence.
     upcoming = [e for e in store.items("event")
                 if e["status"] in ("scheduled", "rescheduled")
-                and e['category']!='outage'
+                and e['category']!='outage' and feed_reason(e) is None
                 and parse_date(e["start"]).date() <= at.date() + timedelta(days=days)
                 and parse_date(e["end"]).date() >= at.date()
                 and (not e.get("time_known") or parse_date(e["end"]) > at)

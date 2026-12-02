@@ -28,11 +28,11 @@ CONFIG = json.loads(Path('config/research-sources.json').read_text(encoding='utf
 STAGE = next(s for s in sources_for_engine(CONFIG) if s['id'] == 'biletinial-isparta-sahne')
 
 
-def show(store, at, name='Perde', days=10, url=SHOW, source='biletinial-isparta-sahne', hour=20):
+def show(store, at, name='Perde', days=10, url=SHOW, source='biletinial-isparta-sahne', hour=20, category='theatre'):
     begin = (at + timedelta(days=days)).replace(hour=hour, minute=30)
     item = {'kind': 'event', 'identity': url + '#' + begin.isoformat(), 'title': name,
             'description': 'Biletli etkinlik.', 'url': url, 'sources': [url], 'source_id': source,
-            'source_name': 'Biletinial', 'category': 'theatre', 'start': begin.isoformat(),
+            'source_name': 'Biletinial', 'category': category, 'start': begin.isoformat(),
             'end': begin.isoformat(), 'status': 'scheduled', 'time_known': True,
             'location': 'Tulûat Sahne · Çünür · Isparta'}
     store.upsert(item, at.isoformat())
@@ -76,7 +76,8 @@ def test_a_new_show_goes_out_at_once_as_a_story_and_takes_no_feed_slot(store):
 
 
 def test_a_university_event_still_waits_for_its_feed_slot(store):
-    assets = show(store, AT, name='Kariyer Günü', url='https://isparta.edu.tr/etkinlik/kariyer', source='isubu-events')
+    assets = show(store, AT, name='Kariyer Günü', url='https://isparta.edu.tr/etkinlik/kariyer', source='isubu-events',
+                  category='education')
     parent = next(p for p in store.posts() if p['kind'] == 'announcement')
     assert parent['due_at'] > AT.isoformat() and not story_only(parent)
     assert publish_outage_story(store, AT, SITE, assets, api())['status'] == 'empty'
