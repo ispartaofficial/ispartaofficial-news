@@ -65,7 +65,8 @@ def seed(store, at, cases):
     ([{'title': 'Isparta güncel haber', 'age': .5, 'waiting': 20},
       {'title': 'Isparta su kesintisi', 'kind': 'event', 'category': 'outage', 'starts': 3}], 1),
     ([{'title': 'Yalvaç konseri uzaktaki tarih', 'kind': 'event', 'category': 'concert', 'starts': 360, 'waiting': 20},
-      {'title': 'Yalvaç yarınki tiyatro', 'kind': 'event', 'category': 'theatre', 'starts': 24}], 1),
+      # Theatre is a story only (2 Dec 2026), so a festival stands in.
+      {'title': 'Yalvaç yarınki festival', 'kind': 'event', 'category': 'festival', 'starts': 24}], 1),
     ([{'title': 'Yalvaç güncel festival haberi', 'age': .5, 'waiting': 20},
       {'title': 'Isparta güncel haber', 'age': 3}], 0),
     ([{'title': 'Isparta eski toplantı', 'age': 36, 'waiting': 20},
