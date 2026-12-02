@@ -1,5 +1,31 @@
 # Günlük haber ve görsel kuralı — 24 Ekim 2026
 
+## 2 Aralık 2026: tiyatro yalnız story, anket yok
+
+Kullanıcı 2 Aralık'ta Seferihisar için koyduğu kuralların Isparta için de
+geçerli olduğunu yazdı: "Tiyatro, elektrik kesintisi gibi aktiviteler sadece
+Seferihisar için değil, Isparta sayfası için de geçerli." (`news_engine/content_rules.py`)
+
+- **Tiyatro yalnız story:** Bir sahne gösterisinin (oyun, çocuk oyunu, müzikal,
+  stand-up; Biletinial'in `/tiyatro/` bölümündeki her şey) duyuru ve hatırlatma
+  kartları `formats=["story"]` ile kuyruğa girer. Elektrik kesintisi gibi akış
+  gönderisi olmaz; story `publish_outage_story` ile 08:30–21:00 arasında çıkar.
+  Bir oyun için günde en çok bir duyuru/hatırlatma story'si çıkar. Biletli yeni
+  gösterinin duyurusu hemen (12 Kasım kuralı), diğer duyurular 15:00'te çıkar.
+- **Seçkiler:** Haftalık, aylık, hafta sonu ve ücretsiz etkinlik seçkileri
+  tiyatroyu almaz (`theatre_story_only`).
+- **Mekân adı tiyatro değildir:** "Tiyatro salonu", "amfi tiyatro", "açık hava
+  tiyatrosu" veya "antik tiyatro"da yapılan konser ve festival etkilenmez.
+- **Anket yok:** Anket, kamuoyu araştırması ve memnuniyet araştırması içeren
+  içerik paylaşılmaz (`survey_excluded`).
+- **Önceden kuyruğa girmiş kart:** Bu kuraldan önce akış gönderisi olarak
+  kuyruğa girmiş bir tiyatro kartı bir sonraki turda story kartına çevrilir;
+  anket kartı nedeni yazılarak tutulur. İkisi de hata değil, bekletmedir.
+- **Yer ve elektrik kesintisi:** Araştırma zaten yalnız Isparta'daki
+  etkinlikleri (Isparta'da mekân, Isparta bölgesi bilet listesi), Isparta
+  haberlerini ve AEDAŞ'ın yalnız Isparta bölümlerindeki kesintileri alıyor.
+  Elektrik kesintisi 31 Ekim'den beri yalnız story. Bunlar değişmedi.
+
 ## 15 Kasım 2026'dan itibaren: günlük sınır yok, güncel haber hemen
 
 Kullanıcı 14 Kasım'da iki fabrika için de kuralı değiştirdi: günlük paylaşım sınırı
