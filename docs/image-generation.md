@@ -1,5 +1,15 @@
 # Bağımsız Isparta görsel üretimi
 
+## 3 Aralık 2026: Instagram "AI info" etiketi
+
+Sahip, 3 Aralık 2026: "Tamam etiket ile başla". Üretilmiş sahne taşıyan
+(`illustration_keys` dolu) her gönderi, Instagram kapsayıcısı oluşturulurken
+`is_ai_generated=true` gönderir; Instagram gönderide kendi "AI info" etiketini
+gösterir (Meta değişiklik günlüğü, 22 Haziran 2026). Carousel'de parametre yalnız
+ana kapsayıcıya konur; Meta alt öğelerde hata verir. Story için belgede açık
+destek olmadığından story isteği değişmedi. Gerçek kaynak fotoğrafı ve şehir
+köşesinin lisanslı fotoğrafları etiketlenmez.
+
 23 Ekim 2026. Mevcut Cloudflare Workers AI üreticisi yalnız içerik hazırlama
 adımına bağlandı. Yeni model, yeni servis veya kota artışı eklenmedi.
 
