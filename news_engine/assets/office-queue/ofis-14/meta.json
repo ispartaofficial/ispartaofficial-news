@@ -1,0 +1,40 @@
+{
+  "version": "office-queue-v1",
+  "office_content_id": 14,
+  "title": "Yalvaç kazılarından iki keşif: Hekate tapınağı ve 1500 yıllık kap",
+  "kind": "carousel",
+  "scheduled_local": "2026-12-12T12:30",
+  "timezone": "Europe/Istanbul",
+  "slides": [
+    "01.jpg",
+    "02.jpg",
+    "03.jpg",
+    "04.jpg",
+    "05.jpg",
+    "06.jpg",
+    "07.jpg"
+  ],
+  "caption_sha256": "942ae0e6018bfa9a3fa994c657e250297abd1e80d834a9677d00d50a73a4d9a7",
+  "slide_sha256": {
+    "01.jpg": "c4419ad023a61b5e50a73d75ade4c76d102103dba61fd5ba9d12a8380149edac",
+    "02.jpg": "4bf60cb5444662a5b8ca3a8209fb0ee3c01e0274a57077281aab22421a12ee72",
+    "03.jpg": "408a8376346b94c20fdb21fbd0f02960446e51e871bfa53b0801fb8037c3d156",
+    "04.jpg": "07103418c3a868d75129310bd800c4854bf67d6c4bd0100041e2c75e644fd751",
+    "05.jpg": "e2cd3bb70980610c44cc55888d4ca6d594201e8489c79429349d6f5f51b99d27",
+    "06.jpg": "3a02adfd593fe48e7b202793da0b931d3163fd29df7ec74096d3fd1f7714294c",
+    "07.jpg": "ea036ed781865d364623c5c3562781fe19865d29d7b663d8a9cc3f7b4a930a6b"
+  },
+  "credit": "Slayt 1: Fotoğraf: Dosseman, CC BY-SA 4.0, Wikimedia Commons, \"Antioch in Pisidia Theatre 2963.jpg\" (kırpıldı). Slayt 5: Fotoğraf: Dosseman, CC BY-SA 4.0, Wikimedia Commons, \"Antioch of Pisidia 2862.jpg\" (kırpıldı). Slayt 2-4, 6-7: marka tasarımı.",
+  "sources": [
+    "https://www.gzt.com/gundem/isparta-yalvac-kazilari-113-yildir-demeter-sanilan-yapi-hekate-tapinagi-cikti-kultur-sanati-haberleri-4237001",
+    "https://www.hurriyetdailynews.com/ancient-temple-identified-as-rare-sanctuary-of-hecate-223904",
+    "https://gazeteoksijen.com/o2/dunyada-esi-benzeri-yok-ispartada-1500-yillik-essiz-kesif-285280",
+    "https://www.hurriyetdailynews.com/liturgical-vessel-unearthed-at-ancient-pisidian-antioch-225427"
+  ],
+  "approval": {
+    "by": "Sahip",
+    "words": "Hepsini onaylıyorum",
+    "date": "2026-12-08"
+  },
+  "ai_generated": false
+}

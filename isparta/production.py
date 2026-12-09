@@ -44,10 +44,18 @@ def main():
                 if target := os.getenv('GITHUB_STEP_SUMMARY'):
                     with Path(target).open('a', encoding='utf-8') as out:
                         out.write('### Şehir köşesi\n\n```json\n' + json.dumps(city, indent=2) + '\n```\n')
+                # Owner-approved office post (8 Dec 2026): planned slot, never in
+                # the same run as the city feature post, at most one a day.
+                from news_engine.office_queue import publish as publish_office
+                office = publish_office(store, now(), SITE, checkpoint=lambda: persist(path), city_status=city['status'])
+                if target := os.getenv('GITHUB_STEP_SUMMARY'):
+                    with Path(target).open('a', encoding='utf-8') as out:
+                        out.write('### Ofis kuyruğu\n\n```json\n' + json.dumps(office, indent=2, ensure_ascii=False) + '\n```\n')
                 from news_engine.delivery_audit import refresh
                 observations = refresh(store)
-                print(json.dumps({'publication': result, 'city_feature': city, 'observation': observations}))
-                if city['status'] == 'uncertain':
+                print(json.dumps({'publication': result, 'city_feature': city, 'office_queue': office,
+                                  'observation': observations}))
+                if city['status'] == 'uncertain' or office['status'] == 'uncertain':
                     raise SystemExit(1)
                 if alarming(store, result, now()):
                     raise SystemExit(1)

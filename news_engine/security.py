@@ -76,7 +76,7 @@ def validate_state(path: Path):
     db = sqlite3.connect(f"file:{path.resolve()}?mode=ro", uri=True)
     try:
         tables = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-        if not tables <= {"items", "posts", "withheld", "runs", "candidates", "annotations", "illustrations", "illustration_days", "source_photos", "source_photo_retries", "source_health", "facebook_deliveries", "publication_checks", "weather_stories", "learning_profile", "source_checks", "delivery_audits", "learning_samples", "installation", "pharmacy_stories", "credential_capsules", "city_features"}:
+        if not tables <= {"items", "posts", "withheld", "runs", "candidates", "annotations", "illustrations", "illustration_days", "source_photos", "source_photo_retries", "source_health", "facebook_deliveries", "publication_checks", "weather_stories", "learning_profile", "source_checks", "delivery_audits", "learning_samples", "installation", "pharmacy_stories", "credential_capsules", "city_features", "office_posts"}:
             raise ValueError("Unexpected state tables")
         if 'installation' not in tables or [r[0] for r in db.execute('SELECT repository FROM installation')] != ['ispartaofficial/ispartaofficial-news']:
             raise ValueError('Independent Isparta state identity required')
@@ -98,6 +98,16 @@ def validate_state(path: Path):
                 if db.execute('SELECT COUNT(*) FROM city_features').fetchone()[0] > 2000:
                     raise ValueError('City feature history exceeds limit')
                 for row in db.execute('SELECT * FROM city_features'):
+                    assert_no_secrets(row)
+                    validate_row(row)
+                continue
+            if table == 'office_posts':
+                from .office_queue import COLUMNS, validate_row
+                if [r[1] for r in db.execute('PRAGMA table_info(office_posts)')] != COLUMNS:
+                    raise ValueError('Unexpected office post fields')
+                if db.execute('SELECT COUNT(*) FROM office_posts').fetchone()[0] > 2000:
+                    raise ValueError('Office post history exceeds limit')
+                for row in db.execute('SELECT * FROM office_posts'):
                     assert_no_secrets(row)
                     validate_row(row)
                 continue
