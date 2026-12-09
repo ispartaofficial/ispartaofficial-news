@@ -1,0 +1,38 @@
+{
+  "version": "office-queue-v1",
+  "office_content_id": 16,
+  "title": "İnce Isparta (Hasgül) halısı: Tescilli bir mirasın hikâyesi",
+  "kind": "carousel",
+  "scheduled_local": "2026-12-14T12:30",
+  "timezone": "Europe/Istanbul",
+  "slides": [
+    "01.jpg",
+    "02.jpg",
+    "03.jpg",
+    "04.jpg",
+    "05.jpg",
+    "06.jpg",
+    "07.jpg"
+  ],
+  "caption_sha256": "7b111f345d64b4260efb1431b66de7615138f30bb903337ce6e4510082c712c1",
+  "slide_sha256": {
+    "01.jpg": "b39932f2f85c762407da1d5de07220ebad39b676e70875e0bc024b0d06246085",
+    "02.jpg": "aee2f7f3e23e8b41fb59a957eee7b0baf64a124c74c6da168b343db090d2aaa7",
+    "03.jpg": "a351448448bf78f9dd739cc601bc0003c653bb12828740ec7dc3b0fae69525fc",
+    "04.jpg": "ce666d76c59fdde342a89b5e446fcbc9909357189d556d0db16d0b59186a0018",
+    "05.jpg": "35cfeaac198fd1322f4a5f0933bbbd4eb135dbfa6144c381d166bd6a19fed856",
+    "06.jpg": "dab50b5dc04543515073f03b457b3c060b725f17176101cd2b10df92be6b4d6f",
+    "07.jpg": "5f0b577352ef43a0c2df4c6139ab533b7d47578bd72e1ca21e5cb8246cd81a42"
+  },
+  "credit": "Tipografik marka kartı (@ispartaofficial), fotoğraf kullanılmadı.",
+  "sources": [
+    "https://kureansiklopedi.com/tr/detay/ince-isparta-hasgul-el-halisi-6b9a1",
+    "https://cdn.istanbul.edu.tr/file/JTA6CLJ8T5/55007FB5C6294B1482C21C6C7A95A3D6"
+  ],
+  "approval": {
+    "by": "Sahip",
+    "words": "Hepsini onaylıyorum",
+    "date": "2026-12-08"
+  },
+  "ai_generated": false
+}

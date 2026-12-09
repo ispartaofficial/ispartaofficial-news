@@ -1,0 +1,28 @@
+{
+  "version": "office-queue-v1",
+  "office_content_id": 19,
+  "title": "Yalvaç Devlet Hastanesi'nde göğüs hastalıkları kliniği yeniden ayağa kalktı",
+  "kind": "single",
+  "scheduled_local": "2026-12-17T12:30",
+  "timezone": "Europe/Istanbul",
+  "slides": [
+    "01.jpg"
+  ],
+  "caption_sha256": "e0d49c377e15cb564c710c27fb83b539212c4cc7a7e40e38a2492f8679574a2e",
+  "slide_sha256": {
+    "01.jpg": "699bd404e99353de716cdb23954aa014836ce870d7fbd58c1031540d927f6bca"
+  },
+  "credit": "Tipografik marka kartı (@ispartaofficial), fotoğraf kullanılmadı.",
+  "sources": [
+    "https://www.ispartahaber.com.tr/isparta/yalvac-devlet-hastanesi-nde-ornek-gogus-hastaliklari-klinigi-88801h.html",
+    "https://www.ispartahaber.com.tr/isparta/isparta-yalvac-ta-hastaya-yeniden-nefes-olan-ilk-uygulama-88706h.html",
+    "https://www.bomba32.com/bir-yilda-modern-gogus-hastaliklari-klinigi-kuruldu",
+    "https://www.ozyalvac.com/yalvacta-dayanisma-ile-guclenen-gogus-klinigi-icin-bagiscilara-tesekkur.html"
+  ],
+  "approval": {
+    "by": "Sahip",
+    "words": "Hepsini onaylıyorum",
+    "date": "2026-12-08"
+  },
+  "ai_generated": false
+}

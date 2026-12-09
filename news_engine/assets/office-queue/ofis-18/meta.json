@@ -1,0 +1,26 @@
+{
+  "version": "office-queue-v1",
+  "office_content_id": 18,
+  "title": "Çandır Köyü'nün hedefi: Yılda 1,5 milyon ziyaretçi",
+  "kind": "single",
+  "scheduled_local": "2026-12-16T12:30",
+  "timezone": "Europe/Istanbul",
+  "slides": [
+    "01.jpg"
+  ],
+  "caption_sha256": "efddf334f9e5d8d53a2168ce373e85716fb357aab23a0b5a039dc16923d2b891",
+  "slide_sha256": {
+    "01.jpg": "d45a02134a1ec49247e4b13540229453ab24d903dfa2292fd6e382ac6195e973"
+  },
+  "credit": "Fotoğraf: Bahar.y180, CC BY-SA 4.0, Wikimedia Commons, \"Şelale, yazılı Kanyon Park 2024.jpg\" (kırpıldı).",
+  "sources": [
+    "https://www.ispartahaber.com.tr/isparta/candir-in-turizm-hedefi-buyuk-1-5-milyon-ziyaretci-88812h.html",
+    "https://www.haber32.com.tr/ispartanin-bu-koyu-800-bin-turist-agirladi"
+  ],
+  "approval": {
+    "by": "Sahip",
+    "words": "Hepsini onaylıyorum",
+    "date": "2026-12-08"
+  },
+  "ai_generated": false
+}

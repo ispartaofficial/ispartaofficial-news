@@ -1,0 +1,27 @@
+{
+  "version": "office-queue-v1",
+  "office_content_id": 17,
+  "title": "Yaylacılık UNESCO listesinde: Türkiye'nin katılımında SDÜ'nün de payı var",
+  "kind": "single",
+  "scheduled_local": "2026-12-15T12:30",
+  "timezone": "Europe/Istanbul",
+  "slides": [
+    "01.jpg"
+  ],
+  "caption_sha256": "d89815690e9e6e45ad78ec8b9813a8a91b29a3789ebfb4448c9a1dda47d29bb9",
+  "slide_sha256": {
+    "01.jpg": "8c4d31adbee9a1c38667ee843117132d23731fcb46fc1edf9d92bd98d332f2dd"
+  },
+  "credit": "Tipografik marka kartı (@ispartaofficial), fotoğraf kullanılmadı.",
+  "sources": [
+    "https://www.ispartahaber.com.tr/isparta/isparta-dan-unesco-nun-yaylacilik-dosyasina-sdu-katkisi-88773h.html",
+    "https://www.sdu.edu.tr/haber/14274/unesconun-somut-olmayan-kulturel-miras-listesinde-sdu-imzasi",
+    "https://www.dha.com.tr/kultur-sanat/unesco-tescilli-kulturel-miras-sayisi-36ya-cikti-2993177"
+  ],
+  "approval": {
+    "by": "Sahip",
+    "words": "Hepsini onaylıyorum",
+    "date": "2026-12-08"
+  },
+  "ai_generated": false
+}

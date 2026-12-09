@@ -1,0 +1,38 @@
+{
+  "version": "office-queue-v1",
+  "office_content_id": 15,
+  "title": "Aksu Zindan Mağarası: Roma köprüsünden yeraltına",
+  "kind": "carousel",
+  "scheduled_local": "2026-12-13T12:30",
+  "timezone": "Europe/Istanbul",
+  "slides": [
+    "01.jpg",
+    "02.jpg",
+    "03.jpg",
+    "04.jpg",
+    "05.jpg",
+    "06.jpg",
+    "07.jpg"
+  ],
+  "caption_sha256": "3ba68997d7e824d7c536a4c974382bda6454fc8832e0bfe0cdb36cdbd03b4b9d",
+  "slide_sha256": {
+    "01.jpg": "160dca9051369f4954cfd66bb9375978a4130ed8dacce3db93d1989dbdcf38bf",
+    "02.jpg": "116243790b04a8bf33810787cdf634bb0d5c322d2c1284302beb805f8e957fae",
+    "03.jpg": "564514a43a3a92cab16c1f3701b886d82935ee804e0c70a02cef7d89962e5d32",
+    "04.jpg": "d10d1bfa12359daf9afae14c539a1950c777710fd0d2d5bb6f475b09cbc48952",
+    "05.jpg": "a8f06e4adb83caba2296528b08822188bb8afd2fe03a023b3eebd936cce1279f",
+    "06.jpg": "8b9badd407f44f052214e7c24e3b64579a40d957c57a97553b1530c2adf21df1",
+    "07.jpg": "c58e224330e162150dc6e31191025cd4f2c873ae76ddcaf8ec64135361a897a6"
+  },
+  "credit": "Fotoğraf: Isparta İl Kültür ve Turizm Müdürlüğü Arşivi (Aksu Zindan Mağarası ve Kutsal Alanı broşürü, 2011, egirdirturizmdanismaburosu.ktb.gov.tr). Slayt 1-6 fotoğraflı, slayt 7 marka tasarımı.",
+  "sources": [
+    "https://www.karar.com/guncel-haberler/1-300-rakimdaki-magara-ziyaretci-akinina-ugruyor-girisi-tarihi-roma-2045609",
+    "https://egirdirturizmdanismaburosu.ktb.gov.tr/Eklenti/9186,zindanpdf.pdf?0"
+  ],
+  "approval": {
+    "by": "Sahip",
+    "words": "Hepsini onaylıyorum",
+    "date": "2026-12-08"
+  },
+  "ai_generated": false
+}

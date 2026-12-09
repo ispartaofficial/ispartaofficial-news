@@ -1,0 +1,44 @@
+{
+  "version": "office-queue-v1",
+  "office_content_id": 20,
+  "title": "Aralık'ta Isparta: Kayak sezonu, konser ve kitap fuarı",
+  "kind": "carousel",
+  "scheduled_local": "2026-12-11T12:30",
+  "timezone": "Europe/Istanbul",
+  "slides": [
+    "01.jpg",
+    "02.jpg",
+    "03.jpg",
+    "04.jpg",
+    "05.jpg",
+    "06.jpg",
+    "07.jpg"
+  ],
+  "caption_sha256": "83d5dd77a9257d605be625f1fce75e2c02c9f12ed0f4f4b423578eadd06d244c",
+  "slide_sha256": {
+    "01.jpg": "883678572886911e0bbee6c28b817dbabe77eeb5d7d173045751d558b6592a6b",
+    "02.jpg": "19e438c460a009d4a767b8ab04190b0aa2b3acfc202aa912e13800c2c230b30c",
+    "03.jpg": "fdd70c4c97ec88117159872bf030532fac3327b57d2cbeca78becb2bf42c06d5",
+    "04.jpg": "9830d8da3d8e9828efe6bc7288196abcb913ee110e09625e25eee22cd1492fd1",
+    "05.jpg": "6f7cebc9d18488af28a00613afabe36668aa9588385a62b832c4d5b5659066b6",
+    "06.jpg": "14e14d91e073876b4c96a2f4277585df752752d95edac6eb68754777c95d1e23",
+    "07.jpg": "e6dd51c16c06da930bba51170ccbe45577ffecbdf66bf64210af0898be08d7ad"
+  },
+  "credit": "Slayt 1: Fotoğraf: Жемчужина у моря, CC0, Wikimedia Commons, \"Вид на верхний подъёмник и вершину Давраз.jpg\". Slayt 2: Fotoğraf: Жемчужина у моря, CC0, Wikimedia Commons, \"Davraz 2024 (1).jpg\". Slayt 3-7 (Davraz notu, konser, kitap fuarı): marka tasarımı.",
+  "sources": [
+    "https://www.ispartahaber.com.tr/isparta/isparta-9-kitap-fuari-ne-zaman-tarihler-belli-oldu-88784h.html",
+    "https://www.haber32.com.tr/ispartada-kitap-fuari-icin-geri-sayim",
+    "https://muhbir32.com/isparta-kitap-fuarinin-tarihi-belli-oldu-2/",
+    "https://www.ispartahaber.com.tr/isparta/kerimcan-durmaz-ispartaya-geliyor-konser-tarihi-aciklandi-88745h.html",
+    "https://www.bubilet.com.tr/sanatci/kerimcan-durmaz",
+    "https://www.ispartahaber.com.tr/isparta/isparta-davraz-kayak-merkezi-15-aralik-ta-acilmayi-hedefliyor-88591h.html",
+    "https://www.sondakika.com/guncel/haber-isparta-daki-davraz-kayak-merkezi-yeni-kis-sezonun-20394472/",
+    "https://www.bubilet.com.tr/isparta/etkinlik/kerimcan-durmaz-/seans/313248"
+  ],
+  "approval": {
+    "by": "Sahip",
+    "words": "Hepsini onaylıyorum",
+    "date": "2026-12-08"
+  },
+  "ai_generated": false
+}
