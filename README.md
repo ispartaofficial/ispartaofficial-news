@@ -32,4 +32,8 @@ Mevcut sayfanın gül simgeli fuşya logosu korunur. Etkinlik kartında isim,
 tarih/saat, mekân, ücret ve katılım koşulu ayrı gösterilir. Kaynak yalnız
 açıklamada yer alır. Geçmiş etkinlikler ve belirsiz tarihler yayına girmez.
 
+Ofisin Sahip onaylı haber dışı gönderileri (carousel/tek görsel) planlı saatte,
+açıklama değiştirilmeden aynı resmî yayın yolundan paylaşılır:
+[Ofis kuyruğu](docs/office-queue.md).
+
 [Proje kararları](docs/project-brief.md) · [Editoryal kurallar](config/editorial-policy.json)
