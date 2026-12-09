@@ -127,6 +127,9 @@ def caption_reason(caption: str) -> str | None:
         return 'too_many_hashtags'
     if PHONE.search(caption):
         return 'private_phone_number'
+    from .security import contains_secret
+    if contains_secret(caption):
+        return 'credential_like_text'  # The panel's secret scan would refuse the whole export.
     # The research gate's sales-copy rule (isparta.research); not at import
     # time, so state validation stays on the standard library.
     from isparta.readers import norm
@@ -206,6 +209,17 @@ def asset_paths(entry: dict) -> list[str]:
     return [f"media/{asset_id(entry)}/feed-{index}.jpg" for index in range(1, len(entry['slides']) + 1)]
 
 
+def pinned(entry: dict) -> dict[str, str]:
+    """Public path -> SHA-256 in the panel's colon form (as visual reviews use).
+
+    A bare 64-character hex digest can resemble a credential to the public-data
+    secret scan; the colon form cannot.
+    """
+    pins = entry['meta']['slide_sha256']
+    return {path: ':'.join(pins[slide.name][i:i + 2] for i in range(0, 64, 2))
+            for path, slide in zip(asset_paths(entry), entry['slides'])}
+
+
 def window_reason(scheduled: datetime, at: datetime) -> str | None:
     """None when an entry may go out now: from its slot, by day, never at night."""
     at = at.astimezone(TZ)
@@ -246,7 +260,7 @@ def export(store, public_dir: Path, at: datetime, queue: Path = QUEUE) -> dict:
                     target = Path(public_dir) / path
                     target.parent.mkdir(parents=True, exist_ok=True)
                     target.write_bytes(source.read_bytes())  # Byte for byte; never re-encoded.
-                item.update(assets=paths, sha256={p: entry['meta']['slide_sha256'][s.name] for p, s in zip(paths, entry['slides'])})
+                item.update(assets=paths, sha256=pinned(entry))
         entries.append(item)
     return {'version': VERSION, 'entries': entries}
 
@@ -254,7 +268,7 @@ def export(store, public_dir: Path, at: datetime, queue: Path = QUEUE) -> dict:
 def _deployed(api, site: str, entry: dict) -> list[str] | None:
     import requests  # Not at import time: state validation runs on the standard library only.
     paths = asset_paths(entry)
-    expected = {p: entry['meta']['slide_sha256'][s.name] for p, s in zip(paths, entry['slides'])}
+    expected = pinned(entry)
     try:
         response = api.session.get(site + '/data.json', timeout=(8, 20), allow_redirects=False)
         if response.status_code != 200 or len(response.content) > 8_000_000:
@@ -270,7 +284,8 @@ def _deployed(api, site: str, entry: dict) -> list[str] | None:
             url = site + '/' + path
             image = api.session.get(url, timeout=(8, 20), allow_redirects=False)
             if (image.status_code != 200 or not image.headers.get('Content-Type', '').startswith('image/jpeg')
-                    or len(image.content) > MAX_BYTES or hashlib.sha256(image.content).hexdigest() != expected[path]):
+                    or len(image.content) > MAX_BYTES
+                    or hashlib.sha256(image.content).hexdigest() != expected[path].replace(':', '')):
                 return None
             with Image.open(BytesIO(image.content)) as jpeg:
                 if jpeg.format != 'JPEG' or jpeg.size not in SIZES:

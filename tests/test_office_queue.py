@@ -195,6 +195,7 @@ def test_an_entry_without_approval_or_complete_meta_is_never_published(env, tmp_
     ({'caption': 'Bilgi: +90 (544) 123-4567'}, 'private_phone_number'),
     ({'caption': 'Konforlu, prestijli ve lüks daire seçenekleri sizi bekliyor.'}, 'promotional_copy_requires_review'),
     ({'caption': 'Satır\r\nsonu'}, 'caption_invalid'),
+    ({'caption': 'Erişim: password=unit-test-value'}, 'credential_like_text'),
     ({'slides': 11}, 'too_many_slides'),
     ({'size': (1080, 1920)}, 'slide_size_invalid'),
     ({'size': (800, 1000)}, 'slide_size_invalid'),
