@@ -77,6 +77,136 @@ test('any active production run blocks dispatch so the shared queue never evicts
   assert.equal((await checkResearch(env, fetcher, now)).status, 'dispatched');
 });
 
+// Routes the run list, per-run job counts and the dispatch; records every call.
+function router(runs, jobCounts = {}, dispatchStatus = 204) {
+  const calls = [];
+  const fetcher = async (url, options) => {
+    calls.push({url, options});
+    if (url.endsWith('/actions/runs?branch=main&per_page=100')) return listed(runs);
+    const job = url.match(/\/actions\/runs\/(\d+)\/jobs\?per_page=1$/);
+    if (job) {
+      const count = jobCounts[job[1]];
+      if (count === 'fail') return {ok:false, status:503};
+      return {ok:true, json:async () => ({total_count:count ?? 1, jobs:[]})};
+    }
+    if (url.endsWith('/workflows/research.yml/dispatches')) return {status:dispatchStatus};
+    assert.fail('Unexpected URL '+url);
+  };
+  return {calls, fetcher};
+}
+// The 7 Dec 2026 run: dispatched, never started, no job, updated_at never moved.
+const stuck = (id, created, fields = {}) => research(created, created,
+  {id, status:'queued', conclusion:null, run_started_at:iso(created), event:'workflow_dispatch', ...fields});
+const jobsCalls = calls => calls.filter(c => c.url.includes('/jobs'));
+
+test('a long-queued run with no job is ignored, logged, and research is dispatched', async () => {
+  const now = at('10:42');
+  const {calls, fetcher} = router([stuck(47899511887, now-2*86400000), research(now-70*60000, now-55*60000)], {47899511887:0});
+  const result = await checkResearch(env, fetcher, now);
+  assert.equal(result.status, 'dispatched');
+  assert.deepEqual(result.ignored, [{id:47899511887, workflow:'research.yml', status:'queued', minutes:2880, reason:'stale_no_jobs'}]);
+  assert.equal(jobsCalls(calls).length, 1);
+  assert.equal(jobsCalls(calls)[0].url, 'https://api.github.com/repos/ispartaofficial/ispartaofficial-news/actions/runs/47899511887/jobs?per_page=1');
+  assert.equal(jobsCalls(calls)[0].options.method, undefined);
+  assert.ok(calls.every(c => c.options.redirect === 'manual' && !c.url.includes(env.GITHUB_ACTIONS_TOKEN)));
+  // The stale run does not change the 25-minute rule for real runs.
+  const recent = router([stuck(7, now-60*60000), research(now-10*60000, now-2*60000)], {7:0});
+  assert.deepEqual(await checkResearch(env, recent.fetcher, now),
+    {status:'recent_run', ignored:[{id:7, workflow:'research.yml', status:'queued', minutes:60, reason:'stale_no_jobs'}]});
+  // Inside a story window the dispatch still names the window.
+  const weather = router([stuck(8, at('04:00')-86400000)], {8:0});
+  const w = await checkResearch(env, weather.fetcher, at('04:42'));
+  assert.equal(w.status, 'dispatched'); assert.equal(w.window, 'weather'); assert.equal(w.ignored[0].id, 8);
+});
+
+test('every waiting status can go stale, but in_progress always blocks without reading jobs', async () => {
+  const now = at('10:42');
+  for (const status of ['queued', 'waiting', 'requested', 'pending']) {
+    const {fetcher} = router([stuck(11, now-31*60000, {status})], {11:0});
+    const result = await checkResearch(env, fetcher, now);
+    assert.equal(result.status, 'dispatched', status); assert.equal(result.ignored[0].status, status);
+  }
+  for (const file of ['research.yml', 'weather-story.yml', 'pharmacy-story.yml', 'resolve-uncertain.yml']) {
+    const old = now-3*86400000;
+    const {calls, fetcher} = router([run(file, {id:12, status:'in_progress', conclusion:null, created_at:iso(old),
+                                                updated_at:iso(old), run_started_at:iso(old)})], {12:0});
+    assert.deepEqual(await checkResearch(env, fetcher, now),
+      {status:'production_busy', run:{id:12, workflow:file, status:'in_progress'}}, file);
+    assert.equal(calls.length, 1);
+  }
+});
+
+test('young, recently updated, restarted or job-holding waiting runs stay active', async () => {
+  const now = at('10:42');
+  const cases = [
+    ['younger than 30 minutes', stuck(21, now-29*60000)],
+    ['updated in the last 30 minutes', stuck(22, now-90*60000, {updated_at:iso(now-5*60000)})],
+    ['re-run attempt started after creation', stuck(23, now-90*60000, {run_started_at:iso(now-60*60000), run_attempt:2})],
+    ['no numeric id', stuck(undefined, now-90*60000)],
+    ['unparseable dates', stuck(24, now-90*60000, {updated_at:'not a date'})],
+  ];
+  for (const [label, waiting] of cases) {
+    const {calls, fetcher} = router([waiting], {21:0, 22:0, 23:0, 24:0});
+    const result = await checkResearch(env, fetcher, now);
+    assert.equal(result.status, 'production_busy', label);
+    assert.equal(result.ignored, undefined, label);
+    assert.equal(calls.length, 1, label);  // No jobs read, no dispatch.
+  }
+  // A story job waiting for the shared isparta-production lock is a real job.
+  const pendingStory = run('weather-story.yml', {id:31, status:'pending', conclusion:null, created_at:iso(now-45*60000),
+                                                 updated_at:iso(now-45*60000), run_started_at:iso(now-45*60000)});
+  let r = router([pendingStory], {31:1});
+  assert.deepEqual(await checkResearch(env, r.fetcher, now), {status:'production_busy', run:{id:31, workflow:'weather-story.yml', status:'pending'}});
+  assert.equal(jobsCalls(r.calls).length, 1); assert.equal(r.calls.length, 2);
+  // An unknown job count keeps the run active.
+  r = router([stuck(32, now-90*60000)], {32:'fail'});
+  assert.equal((await checkResearch(env, r.fetcher, now)).status, 'production_busy');
+  assert.equal(r.calls.length, 2);
+  r = router([stuck(33, now-90*60000)], {33:undefined});
+  assert.equal((await checkResearch(env, r.fetcher, now)).status, 'production_busy');
+  // A thrown jobs request is reported by stage and never dispatches.
+  const result = await checkResearch(env, async url => {
+    if (url.includes('/jobs')) throw new TypeError(env.GITHUB_ACTIONS_TOKEN);
+    return listed([stuck(34, now-90*60000)]);
+  }, now);
+  assert.deepEqual(result, {status:'check_failed', stage:'github_jobs', error_type:'TypeError', cause:'request_failed'});
+});
+
+test('jobs are read only when every active run is a stale candidate, at most three', async () => {
+  const now = at('10:42');
+  // A fresh active run blocks first: no jobs request at all.
+  let r = router([stuck(41, now-90*60000), research(now-5*60000, now-5*60000, {id:42, status:'queued', conclusion:null})], {41:0});
+  assert.equal((await checkResearch(env, r.fetcher, now)).run.id, 42);
+  assert.equal(jobsCalls(r.calls).length, 0);
+  // Two stale runs: both checked; the second has a job, so it blocks and the first stays listed.
+  r = router([stuck(43, now-90*60000), stuck(44, now-80*60000)], {43:0, 44:2});
+  assert.deepEqual(await checkResearch(env, r.fetcher, now), {status:'production_busy', run:{id:44, workflow:'research.yml', status:'queued'},
+    ignored:[{id:43, workflow:'research.yml', status:'queued', minutes:90, reason:'stale_no_jobs'}]});
+  assert.equal(jobsCalls(r.calls).length, 2);
+  // More than three stale candidates is not normal: stay busy without spending requests.
+  r = router([51, 52, 53, 54].map(id => stuck(id, now-90*60000)), {51:0, 52:0, 53:0, 54:0});
+  assert.equal((await checkResearch(env, r.fetcher, now)).status, 'production_busy');
+  assert.equal(r.calls.length, 1);
+});
+
+test('scheduled handler logs each ignored stale run before the result', async () => {
+  const now = at('10:42');
+  const lines = [], original = {log:console.log, fetch:globalThis.fetch, now:Date.now};
+  const {fetcher} = router([stuck(47899511887, now-48*3600000)], {47899511887:0});
+  console.log = line => lines.push(String(line));
+  globalThis.fetch = fetcher;
+  Date.now = () => now;
+  try {
+    const pending = [];
+    await worker.scheduled({}, env, {waitUntil: p => pending.push(p)});
+    await Promise.all(pending);
+  } finally { console.log = original.log; globalThis.fetch = original.fetch; Date.now = original.now; }
+  assert.equal(lines.length, 2);
+  assert.equal(lines[0], 'stale queued run 47899511887 ignored (research.yml, 2880 min old, no jobs)');
+  assert.equal(JSON.parse(lines[1]).status, 'dispatched');
+  assert.ok(!lines.join('\n').includes(env.GITHUB_ACTIONS_TOKEN));
+});
+
 test('weather window guarantees one successful research after 07:35 TR', async () => {
   // A research that finished before 04:35 UTC cannot publish the 08:00 TR story.
   const early = research(at('04:21'), at('04:34'));
