@@ -268,6 +268,74 @@ def test_long_complete_condition_blocks_weather_without_aborting_other_exports(p
     validate_record(prepared.rows('SELECT * FROM weather_stories')[0])
 
 
+# Real MGM winter copy, 10 Dec 2026: Isparta (129 chars) and Elmalı/Korkuteli (141 chars),
+# plus realistic ~150-165 character bulletins of the same shape.
+LONG_WINTER_CONDITIONS = [
+    'Parçalı çok bulutlu, gece saatlerinden itibaren yağmur ve sağanak yağışlı, yüksekleri karla karışık yağmurlu, yer yer kar yağışlı',
+    'Parçalı az bulutlu, gece saatlerinden itibaren çok bulutlu, yağmur ve sağanak yağışlı, yüksekleri karla karışık yağmurlu, yer yer kar yağışlı',
+    'Parçalı ve çok bulutlu, öğle saatlerinden itibaren yağmur ve sağanak yağışlı, yüksek kesimleri karla karışık yağmurlu ve kar yağışlı, yer yer gök gürültülü',
+    'Parçalı ve çok bulutlu, sabah saatlerinde yer yer pus ve sis, öğle saatlerinden itibaren yağmur ve sağanak yağışlı, yüksekleri karla karışık yağmurlu ve kar yağışlı',
+]
+
+
+@pytest.mark.parametrize('condition', LONG_WINTER_CONDITIONS)
+def test_long_winter_mgm_condition_renders_word_for_word(condition, tmp_path):
+    from news_engine import weather_render
+    value = dict(forecast(), condition=condition)
+    validate_forecast(value)
+    size, lines = weather_render.condition_layout(value)
+    # Nothing shortened, summarised or dropped; no ellipsis; readable floor kept.
+    assert ' '.join(lines) == display_condition(value) == condition
+    assert not any(line.endswith(('...', '…')) for line in lines)
+    assert len(lines) <= 4 and size >= 32
+    path = weather_render.render_weather(value, tmp_path)
+    with Image.open(tmp_path/path) as image:
+        assert image.size == (1080, 1920) and image.format == 'JPEG'
+
+
+def test_todays_isparta_condition_is_prepared_not_blocked(prepared, monkeypatch, tmp_path):
+    value = dict(forecast(), condition=LONG_WINTER_CONDITIONS[0])
+    at = AT+timedelta(minutes=5)
+    monkeypatch.setattr(w, 'now', lambda: at)
+    monkeypatch.setattr(w, 'fetch_forecast', lambda *args: value)
+    w.refresh_weather(prepared, at)
+    row = prepared.rows('SELECT * FROM weather_stories')[0]
+    assert row['status'] == 'prepared' and row['last_result'] == 'prepared'
+    validate_record(row)
+    result = w.export_weather(prepared, tmp_path/'public', at)
+    assert result['status'] == 'prepared' and result['display_condition'] == LONG_WINTER_CONDITIONS[0]
+    assert (tmp_path/'public'/result['asset']).is_file()
+
+
+def test_four_line_blocks_end_where_the_tallest_original_block_ended():
+    from news_engine import weather_render as r
+    original_end = r.CONDITION_TOP + r.ORIGINAL_BLOCK
+    for size, max_lines in r.CONDITION_STEPS:
+        lines = ['x'] * max_lines
+        lift = r.condition_lift(size, lines)
+        assert 0 <= lift <= r.MAX_LIFT
+        # Temperatures never slide down onto the scene; the icon keeps its distance.
+        assert r.CONDITION_TOP - lift + max_lines * (size + r.CONDITION_GAP) <= original_end
+        if max_lines == 3:
+            assert lift == 0  # Original layouts are untouched.
+    assert min(size for size, _ in r.CONDITION_STEPS) == 32
+
+
+def test_short_conditions_keep_the_original_three_line_layout():
+    from news_engine.weather_render import condition_layout
+    assert condition_layout(forecast()) == (44, ['Parçalı az bulutlu'])
+
+
+@pytest.mark.parametrize('condition', [('Kıyılarda yer yer kuvvetli sağanak yağmurlu ' * 5).strip(),
+                                       ('Yer yer kuvvetli sağanak ve gök gürültülü sağanak yağışlı, ' * 4).strip(' ,')])
+def test_condition_beyond_four_readable_lines_is_still_refused(condition):
+    from news_engine.weather_render import condition_layout
+    value = dict(forecast(), condition=condition)
+    validate_forecast(value)
+    with pytest.raises(ValueError, match='readable'):
+        condition_layout(value)
+
+
 def test_unreadable_new_source_never_becomes_prepared(prepared, monkeypatch, tmp_path):
     value = dict(forecast(), condition=('Kıyılarda yer yer kuvvetli sağanak yağmurlu ' * 5).strip())
     at = AT+timedelta(minutes=5)
