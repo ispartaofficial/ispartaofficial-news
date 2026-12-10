@@ -63,6 +63,14 @@ def test_worker_guards_every_workflow_sharing_the_production_queue():
         assert f'.github/workflows/{name}' in WORKER or (name == 'research.yml' and "RESEARCH = '.github/workflows/research.yml'" in WORKER)
 
 
+def test_worker_ignores_only_old_jobless_waiting_runs_never_in_progress():
+    # 7 Dec 2026: a never-started research dispatch stayed 'queued' and blocked the worker for days.
+    assert 'export const STALE_MINUTES = 30;' in WORKER
+    assert "if (run.status === 'in_progress' || !Number.isSafeInteger(run.id)) return false;" in WORKER
+    assert "ACTIONS+'/runs/'+r.id+'/jobs?per_page=1'" in WORKER
+    assert 'stale_no_jobs' in WORKER and 'ignored (' in WORKER
+
+
 def test_worker_has_no_social_or_ai_credentials_and_ships_disabled():
     for forbidden in ('INSTAGRAM', 'META_', 'FACEBOOK', 'CLOUDFLARE_API_TOKEN', 'STATE_WRITE_TOKEN', 'first_post_id', 'inputs'):
         assert forbidden not in WORKER
