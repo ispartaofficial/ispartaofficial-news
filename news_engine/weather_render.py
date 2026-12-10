@@ -19,14 +19,36 @@ WEEKDAYS = ('Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'
 MONTHS = ('Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık')
 
 
+# (point size, maximum lines). The first three steps are the original layout, so
+# any forecast that fitted before renders exactly as before. Longer winter MGM
+# copy then gets a fourth line and two smaller steps; 32 pt is the readable floor.
+CONDITION_STEPS = ((44, 3), (40, 3), (36, 3), (44, 4), (40, 4), (36, 4), (34, 4), (32, 4))
+ICON_TOP = 441
+CONDITION_TOP = 795
+CONDITION_GAP = 13
+# Tallest original block (3 lines at 44 pt). A taller four-line block lifts the
+# icon and the text together instead of pushing the temperatures onto the
+# mountain scene. At most 60 px, so the icon stays clear of the date rule.
+ORIGINAL_BLOCK = 3 * (44 + CONDITION_GAP)
+MAX_LIFT = 60
+
+
+def condition_lift(size, lines):
+    lift = max(0, len(lines) * (size + CONDITION_GAP) - ORIGINAL_BLOCK)
+    if lift > MAX_LIFT:
+        raise ValueError('Weather condition block exceeds readable story budget')
+    return lift
+
+
 def condition_layout(forecast):
     text = display_condition(forecast)
     measure = ImageDraw.Draw(Image.new('RGB', (1, 1)))
-    for size in (44, 40, 36):
+    for size, max_lines in CONDITION_STEPS:
         face = font(size * SCALE, True)
         ensure_glyphs(text, face)
         lines = wrap(measure, text, face, 880 * SCALE)
-        if len(lines) <= 3:
+        # The complete text must survive wrapping word for word; nothing is dropped.
+        if len(lines) <= max_lines and ' '.join(lines).split() == text.split():
             return size, lines
     raise ValueError('Complete weather condition exceeds readable story budget')
 
@@ -121,12 +143,13 @@ def render_weather(forecast, public_dir, *, preview=False):
     day=date.fromisoformat(forecast['date'])
     text(92,354,f'{day.day} {MONTHS[day.month-1]} {day.year} · {WEEKDAYS[day.weekday()]}',30,MUTED)
     draw.rounded_rectangle((92*SCALE,415*SCALE,180*SCALE,421*SCALE),radius=3*SCALE,fill=ACCENT)
-    canvas.alpha_composite(icon(description),(375*SCALE,441*SCALE))
+    lift=condition_lift(condition_size,lines)
+    canvas.alpha_composite(icon(description),(375*SCALE,(ICON_TOP-lift)*SCALE))
     draw=ImageDraw.Draw(canvas)
-    y=795
+    y=CONDITION_TOP-lift
     for line in lines:
         text(540,y,line,condition_size,PLUM,True,'mt')
-        y+=condition_size+13
+        y+=condition_size+CONDITION_GAP
     # The main number is explicitly a daily high/low, never a current reading.
     high=forecast['high']
     temp=high if high is not None else forecast['low']
