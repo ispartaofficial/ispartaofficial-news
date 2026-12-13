@@ -9,7 +9,7 @@ from .domain import TZ, digest, parse_date
 from .editor import caption, caption_with_hashtags, digest_hashtags, event_date_label, event_title, excerpt, headline, news_body, plain_source_text
 from .media_caption import generated_image_caption
 from .store import Store
-from .timeliness import publication_reason
+from .timeliness import deadline_reason, publication_reason
 from . import event_metadata
 
 SLOTS = (time(8, 30), time(12, 30), time(15), time(18, 30), time(21))
@@ -127,6 +127,8 @@ def prepare(store: Store, at: datetime, *, refresh_digests: bool = True):
                     store.db.execute("UPDATE posts SET status='expired' WHERE id=?", (post["id"],))
                 continue
             expired = publication_reason(item, at) in ('expired_news', 'expired_dated_news', 'expired_event', 'expired_service_notice')
+            # A held card reaches its deadline too (deadline_reason).
+            expired |= deadline_reason(item, at) is not None
             expired |= post["kind"] in ("reminder_3d", "reminder_day") and parse_date(post["created_at"]).date() != at.date()
             if expired:
                 store.db.execute("UPDATE posts SET status='expired' WHERE id=?", (post["id"],))

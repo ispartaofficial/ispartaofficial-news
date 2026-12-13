@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 import re
+import time
 from urllib.parse import urlsplit
 
 from news_engine.domain import CATEGORIES, TZ, digest, now, normalized, parse_date
@@ -234,6 +235,39 @@ def initial_launch_allowed(store, target, event):
     return all(p['id'] == target or p.get('parent_post_id') == target for p in claims)
 
 
+# 12 Dec 2026 (run 48953656903): the publish job read data.json about a minute
+# after Pages deployed and got the previous panel; the card prepared by that
+# research had no assets in it, so the check ended `media_missing` and failed.
+# The manifest is now read again (30 s, then 60 s) while it is older than the
+# restored state's latest research run. This happens before any claim or Meta
+# request, so it can never send anything twice.
+MANIFEST_PAUSES = (30, 60)
+
+
+def deployed_manifest(store, *, get=None, sleep=time.sleep):
+    import requests
+    get = get or requests.get
+    latest = store.rows('SELECT started_at FROM runs WHERE finished_at IS NOT NULL ORDER BY id DESC LIMIT 1')
+    latest = parse_date(latest[0]['started_at']) if latest else None
+    for pause in (0, *MANIFEST_PAUSES):
+        if pause:
+            sleep(pause)
+        try:
+            response = get(SITE + '/data.json', timeout=(8, 25), allow_redirects=False)
+            if response.status_code != 200 or len(response.content) > 8_000_000:
+                continue
+            manifest = response.json()
+        except (requests.RequestException, ValueError):
+            continue
+        if not isinstance(manifest, dict):
+            continue
+        generated = parse_date(manifest.get('generated_at')) if isinstance(manifest.get('generated_at'), str) else None
+        if latest and (not generated or generated < latest):
+            continue
+        return manifest
+    return None
+
+
 def publish(db_path, public_dir):
     """Production core remains gated until independent account setup is verified."""
     profile = json.loads((ROOT/'config/runtime.json').read_text(encoding='utf-8'))
@@ -251,16 +285,17 @@ def publish(db_path, public_dir):
         return {'status': reason}
     # A separate runner reads only the public manifest; raw image bytes are
     # rechecked by the inherited deployed-asset gate immediately before writes.
-    import requests
-    response = requests.get(SITE + '/data.json', timeout=(8, 25), allow_redirects=False)
-    if response.status_code != 200 or len(response.content) > 8_000_000:
-        return {'status': 'media_not_deployed'}
-    manifest = response.json()
-    if manifest.get('demo') or manifest.get('brand', {}).get('version') != 'isparta-rose-v1':
-        raise ValueError('Independent deployed Isparta manifest required')
     from news_engine.state_git import persist
     store = Store(db_path)
     try:
+        manifest = deployed_manifest(store)
+        if manifest is None:
+            # Pages still serves an older panel: a wait, not a failure, and
+            # recorded so a lasting one still alarms (operations.WAIT_ALARM).
+            from news_engine.operations import record_check
+            return record_check(store, {'status': 'media_not_deployed'}, now(), 'automatic')
+        if manifest.get('demo') or manifest.get('brand', {}).get('version') != 'isparta-rose-v1':
+            raise ValueError('Independent deployed Isparta manifest required')
         assets = {p['id']: p['assets'] for p in manifest['posts']}
         from news_engine.instagram import settle_expired
         settle_expired(store, api, now())
