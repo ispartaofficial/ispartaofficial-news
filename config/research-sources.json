@@ -99,14 +99,26 @@
       "name": "Isparta Valiliği",
       "url": "https://www.isparta.gov.tr/",
       "research_enabled": true,
-      "reader": "article",
+      "reader": "archive_article",
       "link_selector": "a.news-card-withDate[href]",
-      "detail_path": "/\\d+",
+      "detail_path": "/[a-z0-9_-]{8,}",
+      "listing_title_selector": ".card-text",
+      "listing_date_selector": ".card-title",
+      "fallback_listings": [
+        {
+          "url": "https://www.isparta.gov.tr/haberler",
+          "link_selector": "a.news-card-horizontal[href]",
+          "listing_title_selector": ".card-title",
+          "listing_date_selector": ".cardDate"
+        }
+      ],
       "title_selector": "h2.page-title",
       "body_selector": ".icerik",
+      "body_text_fallback": true,
       "date_selector": ".dateandtag .card-date",
       "date_format": "dotted_date",
-      "max_details": 4
+      "max_details": 4,
+      "jurisdiction": "Isparta"
     },
     {
       "id": "sdu-calendar",

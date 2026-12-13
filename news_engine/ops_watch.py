@@ -25,7 +25,21 @@ LABELS = {
     'research_failed': 'Son iki ana dal araştırması başarısız.',
     'backup_missing': 'Son iki gün içinde başarılı bağımsız yedek işi bulunamadı.',
     'source_silent': 'Daha önce kayıt veren kaynak, beklenen süre boyunca yeni kayıt vermedi; şu an boş veya okunamıyor.',
+    'source_unreadable': 'Kaynak en az iki gündür her araştırmada okunamıyor; diğer kaynaklar beklemeden okunuyor.',
 }
+CODE = re.compile(r'source_[a-z0-9_]{1,60}')
+
+
+def unreadable(snapshot):
+    """Unacknowledged sources failing for two days; ids, dates and fixed codes only."""
+    rows = snapshot.get('unreadable_sources', []) if isinstance(snapshot, dict) else []
+    result = []
+    for row in rows if isinstance(rows, list) else []:
+        stamp = parse_date(row.get('failing_since')) if isinstance(row, dict) else None
+        if (stamp and row.get('acknowledged') is False and CODE.fullmatch(str(row.get('code', '')))
+                and re.fullmatch(r'[a-z0-9-]{1,80}', str(row.get('source_id', '')))):
+            result.append((row['source_id'], row['code'], stamp.astimezone(TZ).date().isoformat()))
+    return sorted(result)
 
 
 def quiet(snapshot):
@@ -80,6 +94,8 @@ def evaluate(snapshot, at):
         problems.append('delivery_audit_failed')
     if quiet(snapshot):
         problems.append('source_silent')
+    if unreadable(snapshot):
+        problems.append('source_unreadable')
     return sorted(problems)
 
 
@@ -113,7 +129,7 @@ def workflow_problems(api, at):
     return result
 
 
-def notify(api, problems, at, silent=()):
+def notify(api, problems, at, silent=(), failing=()):
     problems = sorted(set(problems))
     if any(p not in LABELS for p in problems):
         raise ValueError('Unapproved incident code')
@@ -121,8 +137,13 @@ def notify(api, problems, at, silent=()):
     if any(not re.fullmatch(r'[a-z0-9-]{1,80}', sid) or status not in ('empty', 'failed')
            or not re.fullmatch(r'\d{4}-\d{2}-\d{2}', day) for sid, status, day in silent):
         raise ValueError('Unapproved silent source detail')
-    # A changed set of silent readers is a new state, so the issue is updated.
-    fingerprint = hashlib.sha256((','.join(problems) + '|' + ','.join(s[0] for s in silent)).encode()).hexdigest()[:24]
+    failing = sorted(failing) if 'source_unreadable' in problems else []
+    if any(not re.fullmatch(r'[a-z0-9-]{1,80}', sid) or not CODE.fullmatch(code)
+           or not re.fullmatch(r'\d{4}-\d{2}-\d{2}', day) for sid, code, day in failing):
+        raise ValueError('Unapproved unreadable source detail')
+    # A changed set of silent or unreadable readers is a new state, so the issue is updated.
+    names = ','.join(s[0] for s in silent) + ('|' + ','.join(s[0] for s in failing) if failing else '')
+    fingerprint = hashlib.sha256((','.join(problems) + '|' + names).encode()).hexdigest()[:24]
     stamp = '<!-- state:' + fingerprint + ' -->'
     issues = api.call('GET', 'issues', params={'state': 'all', 'per_page': 100, 'creator': 'github-actions[bot]'})
     previous = next((r for r in issues if not r.get('pull_request') and MARKER in (r.get('body') or '')
@@ -137,6 +158,8 @@ def notify(api, problems, at, silent=()):
         lines.append('- ' + LABELS[p])
         if p == 'source_silent':
             lines += ['  - `' + sid + '`: ' + detail[status] + ', son yeni kayıt ' + day for sid, status, day in silent]
+        if p == 'source_unreadable':
+            lines += ['  - `' + sid + '`: `' + code + '`, ' + day + ' tarihinden beri' for sid, code, day in failing]
     body += '\n'.join(lines) if problems else 'Önceki işletim uyarıları bu kontrolde görülmedi.'
     body += '\n\n[Sistem paneli](https://ispartaofficial.github.io/ispartaofficial-news/) · [Kontrol işleri](https://github.com/' + REPO + '/actions/workflows/operations-watch.yml)\n\nBu kontrol paylaşım yapmaz; kayıtları sıfırlamaz.'
     if not previous:
@@ -154,12 +177,13 @@ def main():
     import requests
     at = now()
     session = requests.Session()
-    problems, silent = [], []
+    problems, silent, failing = [], [], []
     try:
         r = session.get(PANEL, timeout=(5, 20), allow_redirects=False)
         snapshot = r.json() if r.status_code == 200 else None
         problems = evaluate(snapshot, at) if snapshot is not None else ['panel_unreachable']
         silent = quiet(snapshot) if snapshot is not None else []
+        failing = unreadable(snapshot) if snapshot is not None else []
     except (requests.RequestException, ValueError, TypeError, KeyError):
         problems = ['panel_unreachable']
     result = {'version': 'operations-watch-v1', 'checked_at': at.isoformat(), 'problems': problems,
@@ -170,7 +194,8 @@ def main():
             api = Github(token, session)
             problems = sorted(set(problems + workflow_problems(api, at)))
             result.update(problems=problems, silent_sources=[s[0] for s in silent],
-                          notification=notify(api, problems, at, silent))
+                          unreadable_sources=[s[0] for s in failing],
+                          notification=notify(api, problems, at, silent, failing))
     except (requests.RequestException, RuntimeError, ValueError, KeyError, TypeError):
         result['notification'] = 'failed'
     path = Path('work/operations-watch/summary.json')

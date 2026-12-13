@@ -1,7 +1,11 @@
 """Bounded, anonymous public reads. Adapted from the established source fetcher.
 
-No authentication or TLS override. Explicitly reviewed hosts may use one timeout
-retry per run, never an HTTP/robots/TLS bypass. Each redirect is checked against
+No authentication or TLS override. A timeout or dropped connection is retried
+with a growing pause (13 Dec 2026: one retry per host by default, at most two
+when reviewed), within a small budget per run; a host that still does not answer
+is not asked again in that run, so it cannot slow the remaining sources. An HTTP
+refusal (403 and the like), robots or TLS failure is never retried or bypassed.
+Each redirect is checked against
 both the host allowlist and that host's robots. A missing robots file stays closed,
 except on the one host whose owner-reviewed source opts in (31 Oct: AEDAŞ publishes
 none). Any robots file that host publishes later is obeyed.
@@ -20,6 +24,24 @@ import requests
 
 AGENT = 'IspartaOfficial/0.1 (+https://github.com/ispartaofficial/ispartaofficial-news)'
 MAX_BYTES = 2_000_000
+DEFAULT_RETRIES = 1
+MAX_RETRIES = 2
+# Pause before the first and second retry: 3 s, then 9 s.
+RETRY_PAUSES = (3, 9)
+# Retries for the whole run; a wide outage cannot stretch research.
+RUN_RETRY_BUDGET = 6
+# Unanswered requests (after retries) before a host is skipped for the run.
+DOWN_AFTER = 2
+
+
+def transient(exc):
+    """A timeout or dropped connection, never an HTTP refusal or TLS failure."""
+    return (isinstance(exc, requests.Timeout)
+            or (isinstance(exc, requests.ConnectionError) and not isinstance(exc, requests.exceptions.SSLError)))
+
+
+class HostUnavailable(requests.Timeout):
+    """This run already gave the host its retries; no further request is sent."""
 
 
 class FetchError(ValueError):
@@ -68,8 +90,11 @@ class Fetcher:
             min(15,max(8,s.get('connect_timeout_seconds',8))),
             min(45,max(20,s.get('read_timeout_seconds',20))))
             for s in sources if s.get('research_enabled')}
-        self.timeout_retries={urlsplit(s['url']).hostname:min(1,max(0,s.get('timeout_retries',0)))
+        self.timeout_retries={urlsplit(s['url']).hostname:min(MAX_RETRIES,max(0,s.get('timeout_retries',DEFAULT_RETRIES)))
                               for s in sources if s.get('research_enabled')}
+        self.retry_budget=RUN_RETRY_BUDGET
+        self.failures={}
+        self.down=set()
 
     def _request(self, url, delay=1):
         url = safe_url(url, self.hosts)
@@ -119,14 +144,27 @@ class Fetcher:
         return self.robots[host]
 
     def get(self, url):
-        try:
-            return self._get_once(url)
-        except requests.Timeout:
-            host=urlsplit(url).hostname
-            if self.timeout_retries.get(host,0)<=0:raise
-            self.timeout_retries[host]-=1
-            time.sleep(2)
-            return self._get_once(url)
+        host=urlsplit(url).hostname
+        if host in self.down:
+            raise HostUnavailable('host_unavailable_this_run')
+        attempt=0
+        while True:
+            try:
+                return self._get_once(url)
+            except requests.RequestException as exc:
+                if not transient(exc):raise
+                if (self.timeout_retries.get(host,0)<=0 or self.retry_budget<=0
+                        or attempt>=len(RETRY_PAUSES)):
+                    # Two unanswered requests: the host sits out the rest of
+                    # this run instead of costing every later page a timeout.
+                    self.failures[host]=self.failures.get(host,0)+1
+                    if self.failures[host]>=DOWN_AFTER:
+                        self.down.add(host)
+                    raise
+                self.timeout_retries[host]-=1
+                self.retry_budget-=1
+                time.sleep(RETRY_PAUSES[attempt])
+                attempt+=1
 
     def _get_once(self, url):
         for _ in range(5):

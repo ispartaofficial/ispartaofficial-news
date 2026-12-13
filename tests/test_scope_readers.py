@@ -254,4 +254,5 @@ def test_timeout_limits_are_bounded():
     from isparta.fetch import Fetcher
     f=Fetcher([dict(SOURCES['sdu-sks'],timeout_retries=500,connect_timeout_seconds=500,read_timeout_seconds=500)])
     assert f.timeouts['sksdb.sdu.edu.tr']==(15,45)
-    assert f.timeout_retries['sksdb.sdu.edu.tr']==1
+    # 13 Dec 2026: at most two retries, with growing pauses (isparta.fetch).
+    assert f.timeout_retries['sksdb.sdu.edu.tr']==2

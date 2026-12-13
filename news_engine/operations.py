@@ -216,6 +216,35 @@ def quiet_sources(store, sources, at):
     return result
 
 
+UNREADABLE_HOURS = 48
+
+
+def unreadable_sources(store, sources, at):
+    """Reviewed sources that failed in every run for at least two days.
+
+    Unlike `quiet_sources`, this includes readers that never produced an item
+    (13 Dec 2026: the governorate reader failed in 99 of 100 runs unseen).
+    Only fixed ids, a run time and the controlled error code are reported.
+    """
+    config = {s['id']: s for s in sources if s.get('enabled', True) and not s.get('requested_until')}
+    runs = [(parse_date(r['started_at']), {e.get('source_id'): e.get('code') for e in json.loads(r['errors'] or '[]')})
+            for r in store.rows('SELECT started_at, errors FROM runs WHERE finished_at IS NOT NULL ORDER BY id DESC LIMIT 100')]
+    result = []
+    for source_id in sorted(set(runs[0][1]) & set(config) if runs else ()):
+        since, code = None, None
+        for started, codes in runs:
+            if source_id not in codes or not started:
+                break
+            since = started
+            if code is None and codes[source_id] != 'source_backoff':
+                code = codes[source_id]
+        if since and at - since >= timedelta(hours=UNREADABLE_HOURS):
+            result.append({'source_id': source_id, 'failing_since': since.isoformat(),
+                           'code': code or 'source_backoff',
+                           'acknowledged': bool(config[source_id].get('quiet_acknowledged'))})
+    return result
+
+
 def write_job_summary(result):
     target = os.getenv('GITHUB_STEP_SUMMARY')
     if target:

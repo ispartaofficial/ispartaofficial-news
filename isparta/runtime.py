@@ -193,6 +193,35 @@ def pending_news(store, at):
     return pending
 
 
+# 13 Dec 2026: a source that timed out or dropped the connection in each of its
+# last BACKOFF_AFTER attempts sits out PROBE_EVERY - 1 runs and is probed in the
+# next one (about every two hours), so a dead host cannot slow every run. HTTP
+# refusals, robots and TLS failures never enter this streak: they cost no wait
+# and are reported as they are.
+BACKOFF_AFTER = 6
+PROBE_EVERY = 4
+UNANSWERED = frozenset(('source_timeout', 'source_connection_failed'))
+
+
+def backoff_sources(store):
+    runs = [{e.get('source_id'): e.get('code') for e in json.loads(r['errors'] or '[]')}
+            for r in store.rows('SELECT errors FROM runs WHERE finished_at IS NOT NULL ORDER BY id DESC LIMIT 100')]
+    result = set()
+    for source_id in (runs[0] if runs else {}):
+        skipped = failed = 0
+        for codes in runs:
+            code = codes.get(source_id)
+            if code == 'source_backoff' and not failed:
+                skipped += 1
+            elif code in UNANSWERED:
+                failed += 1
+            elif code != 'source_backoff':
+                break
+        if failed >= BACKOFF_AFTER and skipped < PROBE_EVERY - 1:
+            result.add(source_id)
+    return result
+
+
 def run(db_path, public_dir, config_path, *, at=None, fetcher=None, collection=None):
     at = at or now()
     if at.tzinfo is None:
@@ -202,7 +231,8 @@ def run(db_path, public_dir, config_path, *, at=None, fetcher=None, collection=N
     store = Store(db_path)
     try:
         if live_collection:
-            collection = collect_sources(config_path, at=at, fetcher=fetcher, pending=pending_news(store, at))
+            collection = collect_sources(config_path, at=at, fetcher=fetcher, pending=pending_news(store, at),
+                                         backoff=backoff_sources(store))
         if parse_date(collection['checked_at']) != at:
             raise ValueError('Collection must belong to this run')
         sources = sources_for_engine(config)
