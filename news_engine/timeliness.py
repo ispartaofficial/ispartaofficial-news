@@ -126,6 +126,32 @@ def title_day_passed(item: dict, at: datetime) -> bool:
     return nearest < at.astimezone(TZ).date()
 
 
+def deadline_reason(item: dict, at: datetime) -> str | None:
+    """Only the hard deadlines of `publication_reason`, whatever holds the item.
+
+    13 Dec 2026: 519 cards waiting on a source hold never expired, because
+    `publication_reason` stops at the hold before it reaches any deadline. A
+    card past its deadline can never go out, held or not; nothing is extended.
+    """
+    if 'valid_until' in item:
+        expiry = parse_date(item.get('valid_until'))
+        if expiry and expiry <= at:
+            return 'expired_service_notice'
+    if item.get('kind') == 'news':
+        published = parse_date(item.get('published_at'))
+        if published and at - published > timedelta(hours=48):
+            return 'expired_news'
+        if title_day_passed(item, at):
+            return 'expired_dated_news'
+    elif item.get('kind') == 'event':
+        start, end = parse_date(item.get('start')), parse_date(item.get('end'))
+        if not start or not end or end < start or type(item.get('time_known')) is not bool:
+            return None
+        if end <= at if item['time_known'] else end.date() < at.date():
+            return 'expired_event'
+    return None
+
+
 def publication_reason(item: dict, at: datetime) -> str | None:
     """Recheck stored items for every destination, including legacy queues."""
     if item.get('verification_holds'):
