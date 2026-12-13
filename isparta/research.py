@@ -14,7 +14,9 @@ import json
 from pathlib import Path
 import re
 
-from .fetch import Fetcher, error_code
+from urllib.parse import urlsplit
+
+from .fetch import Fetcher, error_code, transient
 from .outage_reader import aedas_outages
 from .readers import DISTRICTS, OUTSIDE, TZ, article, isubu, news_links, norm, sdu, timestamp
 from .scope_readers import (archive_article, campus_notice, correlate_campus, culture_items,
@@ -37,6 +39,57 @@ SALES_PHRASES = ('ayricalikli', 'konforlu', 'modern yaşam', 'yaşam alan', 'ya�
                  'varan indirim', 'indirim kampanya', 'indirim firsat', 'kaçirilmayacak firsat', 'alişveriş tutkun',
                  'cazip fiyat')
 SALES_THRESHOLD = 3
+# 13 Dec 2026: a reviewed source may name up to two alternative listing pages
+# on its own host (e.g. the governorate's /haberler next to its home page).
+# They are read only when the main listing times out, drops the connection or
+# shows no entries; never after an HTTP refusal, robots or TLS failure.
+FALLBACK_KEYS = frozenset(('url', 'link_selector', 'listing_title_selector', 'listing_date_selector'))
+FALLBACK_READERS = frozenset(('article', 'archive_article', 'campus_notice', 'official_portal', 'campus_portal'))
+
+
+def listing_fallbacks(source):
+    rows = source.get('fallback_listings') or []
+    if not rows:
+        return []
+    if source['reader'] not in FALLBACK_READERS or not isinstance(rows, list) or len(rows) > 2:
+        raise ValueError('Reviewed fallback listing required')
+    host = urlsplit(source['url']).hostname
+    result = []
+    for row in rows:
+        if (not isinstance(row, dict) or set(row) - FALLBACK_KEYS or not isinstance(row.get('url'), str)
+                or urlsplit(row['url']).scheme != 'https' or urlsplit(row['url']).hostname != host):
+            raise ValueError('Reviewed fallback listing required')
+        result.append(dict(source, **row))
+    return result
+
+
+def listed(body, source, at):
+    if source['reader'] == 'article':
+        return bool(news_links(body, source, limit=1))
+    if source['reader'] == 'official_portal':
+        return bool(official_entries(body, source, at, 1))
+    return bool(listing_entries(body, source, at, 1))
+
+
+def first_listing(fetcher, source, at):
+    """The main listing, or a reviewed same-host alternative when it fails softly."""
+    alternatives = listing_fallbacks(source)
+    if not alternatives:
+        body, final = fetcher.get(source['url'])
+        return body, final, source
+    failure = None
+    for candidate in [source] + alternatives:
+        try:
+            body, final = fetcher.get(candidate['url'])
+        except Exception as exc:
+            if not transient(exc):
+                raise
+            failure = failure or exc
+            continue
+        if listed(body, candidate, at):
+            return body, final, candidate
+        failure = failure or ValueError('reviewed_source_entries_missing')
+    raise failure
 
 
 def local_news(value):
@@ -141,7 +194,7 @@ def deduplicate(items):
             kept.append(item)
 
 
-def collect_sources(config_path, *, at=None, fetcher=None, pending=None):
+def collect_sources(config_path, *, at=None, fetcher=None, pending=None, backoff=()):
     at = at or datetime.now(TZ)
     if at.tzinfo is None:
         raise ValueError('Timezone-aware run timestamp required')
@@ -149,6 +202,8 @@ def collect_sources(config_path, *, at=None, fetcher=None, pending=None):
     sources = [s for s in config['sources'] if s.get('research_enabled')]
     if not sources or len(sources) > 40 or len({s['id'] for s in sources}) != len(sources):
         raise ValueError('Reviewed unique source registry required')
+    for source in sources:
+        listing_fallbacks(source)
     discovery_sources=[s for s in config.get('discovery_sources',[]) if s.get('research_enabled')]
     if len(discovery_sources)>4:
         raise ValueError('Reviewed discovery budget exceeded')
@@ -157,11 +212,20 @@ def collect_sources(config_path, *, at=None, fetcher=None, pending=None):
     for source in sources:
         row = {'id': source['id'], 'name': source['name'], 'url': source['url'],
                'checked_at': at.isoformat(), 'read_pages': 0, 'parsed_items': 0, 'errors': []}
+        if source['id'] in backoff:
+            # Unanswered in many runs in a row: this run sends it no request
+            # (runtime.backoff_sources); a later run probes it again.
+            row['status'] = 'failed'
+            row['errors'].append({'stage': 'listing_or_calendar', 'code': 'backoff'})
+            health.append(row)
+            continue
         try:
-            body, final = fetcher.get(source['url'])
+            body, final, listing_source = first_listing(fetcher, source, at)
             row['read_pages'] += 1
+            if listing_source is not source:
+                row['note'] = 'fallback_listing'
             if source['reader'] == 'article':
-                links = news_links(body, source, limit=min(ARTICLE_LINK_CAP, source.get('max_details', 4)))
+                links = news_links(body, listing_source, limit=min(ARTICLE_LINK_CAP, source.get('max_details', 4)))
                 if not links:
                     raise ValueError('reviewed_article_links_missing')
                 # A news list rolls within hours; leaving it does not withdraw a
@@ -180,7 +244,6 @@ def collect_sources(config_path, *, at=None, fetcher=None, pending=None):
                         if url not in rereads:
                             row['errors'].append({'stage': 'detail', 'url': url, 'code': error_code(exc)})
             elif source['reader'] in ('archive_article','campus_notice','ticketing','listed_sessions','culture_archive','official_portal','campus_portal'):
-                listing_source=source
                 if source['reader']=='culture_archive':
                     year_url=culture_year_link(body,source,at)
                     if year_url:
@@ -191,9 +254,9 @@ def collect_sources(config_path, *, at=None, fetcher=None, pending=None):
                         row['note']='current_year_archive_not_published'
                         body=''
                 limit=min({'ticketing':8,'listed_sessions':LISTED_SESSION_CAP}.get(source['reader'],4),source.get('max_details',4))
-                entries=(official_entries(body,source,at,limit) if source['reader']=='official_portal'
+                entries=(official_entries(body,listing_source,at,limit) if source['reader']=='official_portal'
                          else listing_entries(body,listing_source,at,limit))
-                if not entries and 'note' not in row:
+                if not entries and row.get('note')!='current_year_archive_not_published':
                     raise ValueError('reviewed_source_entries_missing')
                 for entry in entries:
                     try:

@@ -20,5 +20,6 @@ fetch('data.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error();return r.j
   image.src=path;image.alt=post.title;image.loading='lazy';caption.textContent=`${post.title} · ${post.status}`;
   article.append(image,caption);document.getElementById('cards').append(article);
  }
- for(const source of data.source_health){const li=document.createElement('li');li.textContent=`${source.source_id}: ${source.status} · ${source.parsed} kayıt`;document.getElementById('sources').append(li)}
+ const unreadable=new Map((data.unreadable_sources||[]).map(row=>[row.source_id,row]));
+ for(const source of data.source_health){const li=document.createElement('li'),row=unreadable.get(source.source_id);li.textContent=`${source.source_id}: ${source.status} · ${source.parsed} kayıt`;if(row){li.textContent+=` · ${new Date(row.failing_since).toLocaleString('tr-TR')} tarihinden beri okunamıyor (${row.code})${row.acknowledged?' · bilinen engel':''}`;li.className='warning'}document.getElementById('sources').append(li)}
 }).catch(()=>{document.getElementById('status').textContent='Son araştırma şu anda yüklenemiyor.'});
