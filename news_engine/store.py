@@ -136,7 +136,8 @@ class Store:
         previous = json.loads(old[0]["payload"]) if old else None
         # Provenance additions do not regenerate cards; factual edits do. A hold
         # lifted after one unread run is not news about the event.
-        factual = lambda x: {k: v for k, v in x.items() if k not in ("sources", "verification_holds")}
+        # Locality evidence is bookkeeping about the same text, not a change.
+        factual = lambda x: {k: v for k, v in x.items() if k not in ("sources", "verification_holds", "local_evidence")}
         changed = not previous or factual(previous) != factual(item)
         revision = (old[0]["revision"] + int(changed)) if old else 1
         with self.db:

@@ -11,7 +11,7 @@ import re
 from urllib.parse import urlsplit
 
 from news_engine.domain import CATEGORIES, TZ, digest, now, normalized, parse_date
-from news_engine.editor import caption, excerpt, news_body, verify
+from news_engine.editor import caption, excerpt, locality_proof, news_body, verify
 from news_engine.pipeline import export
 from news_engine.security import ITEM_FIELDS, assert_no_secrets, validate_state
 from news_engine.store import Store
@@ -131,6 +131,11 @@ def ingest(store, collection, sources, at):
         # The full body was checked above. Persist only a bounded display excerpt;
         # don't expose the full third-party article in a public state branch.
         item['description'] = excerpt(news_body(item) if item['kind'] == 'news' else item['description'], 600)
+        # The full text proved locality above; the excerpt may not repeat the
+        # place name. Bind that result to the stored text (editor.locality_proof).
+        item.pop('local_evidence', None)
+        if not source.get('reviewed_local_scope') and verify(item, source, at) == 'not_local':
+            item['local_evidence'] = locality_proof(item)
         assert_no_secrets(item)
         stored, _ = store.upsert(item, at.isoformat())
         if stored != digest(item['kind'] + ':' + item['identity']):

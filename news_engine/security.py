@@ -9,8 +9,10 @@ from pathlib import Path
 from urllib.parse import parse_qsl, unquote, urlsplit
 
 ITEM_FIELDS = {"kind", "title", "description", "url", "source_id", "source_name", "category", "sources", "published_at",
-               "identity", "start", "end", "time_known", "location", "organizer", "free", "price", "currency", "ticket_url", "status", "previous_start", "valid_until", "participation", "audience_kind", "verification_holds", "price_basis"}
-PUBLIC_ITEM_FIELDS = ITEM_FIELDS - {"identity"}
+               "identity", "start", "end", "time_known", "location", "organizer", "free", "price", "currency", "ticket_url", "status", "previous_start", "valid_until", "participation", "audience_kind", "verification_holds", "price_basis",
+               # editor.locality_proof: the full article proved local at ingest.
+               "local_evidence"}
+PUBLIC_ITEM_FIELDS = ITEM_FIELDS - {"identity", "local_evidence"}
 POST_FIELDS = {"id", "item_id", "revision", "kind", "due_at", "title", "caption", "category", "source_urls", "event_ids", "slides", "created_at", "formats",
                "publish_format", "parent_post_id", "story_asset", "story_index", "published_at", "status", "container_id", "media_id", "illustration_keys", "source_photo_keys", "visual_review", "card_layout", "brand_version", "delivery_error", "immediate", "resolution"}
 # How an owner-run status read closed an open claim (news_engine.resolve).
@@ -279,6 +281,8 @@ def validate_state(path: Path):
                     if not set(json.loads(row[0])) <= allowed:
                         raise ValueError("Unexpected state payload fields")
                     payload = json.loads(row[0])
+                    if table == 'items' and 'local_evidence' in payload and not re.fullmatch(r'[a-f0-9]{64}', str(payload['local_evidence'])):
+                        raise ValueError('Invalid locality evidence')
                     if table == 'posts' and 'visual_review' in payload and not valid_visual_review(payload['visual_review']):
                         raise ValueError('Invalid visual review')
                     if table=='posts' and 'source_photo_keys' in payload:
