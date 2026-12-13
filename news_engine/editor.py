@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import os
 import re
 from datetime import datetime, timedelta
@@ -14,6 +15,24 @@ from .quality import news_quality_reason
 from .editorial_voice import neutral_body, neutral_title
 from .text_quality import plain_display, source_body
 from . import event_metadata
+
+
+def locality_proof(item: dict) -> str:
+    """Binds an ingest-time locality check to the stored title and excerpt.
+
+    13 Dec 2026: a press article proves its Isparta locality in the full body,
+    but only a 600-character excerpt is stored; later checks of that excerpt
+    said `not_local` and kept 3 of 4 queued cards off the panel (32 since
+    November). Ingest records this digest only after `verify` passed on the
+    full text, and recomputes it every run. Any later change to the stored
+    text breaks the binding, and the check falls back to the text itself.
+    """
+    text = '\n'.join(str(item.get(k) or '') for k in ('kind', 'url', 'title', 'description', 'location'))
+    return hashlib.sha256(('locality-v1\n' + text).encode()).hexdigest()
+
+
+def locally_proven(item: dict) -> bool:
+    return item.get('local_evidence') == locality_proof(item)
 
 
 def verify(item: dict, source: dict, at: datetime) -> str | None:
@@ -41,7 +60,8 @@ def verify(item: dict, source: dict, at: datetime) -> str | None:
         origin = 'kultursanat.izmir.bel.tr'
     if urlsplit(item["url"]).hostname != origin:
         return "unverified_origin"
-    if not local(item["title"] + " " + item.get("description", "") + " " + (item.get("location") or "")) and not source.get('reviewed_local_scope'):
+    if (not local(item["title"] + " " + item.get("description", "") + " " + (item.get("location") or ""))
+            and not source.get('reviewed_local_scope') and not locally_proven(item)):
         return "not_local"
     if SENSITIVE.search(item["title"] + " " + item.get("description", "")):
         return "human_review_required"
