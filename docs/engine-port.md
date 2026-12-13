@@ -69,7 +69,9 @@ geçmeyen içeriği doldurma hedefi değildir.
 
 Kaynağa ait resimler `SOURCE_PHOTOS_ENABLED` kapısı ve yerel OCR/konu modeliyle
 değerlendirilir; [kaynak görseli denetimi](source-images.md) sınırları açıklar.
-Doğrulanmış kapağı olmayan yeni haber `awaiting_content_visual` olarak bekler.
+Doğrulanmış kapağı olmayan yeni haber `awaiting_content_visual` olarak bekler;
+3 saat sonra hâlâ görsel yoksa markalı metin kartıyla yayınlanabilir
+([görsel öncelikli yayın](visual-first-publication.md)).
 Instagram Login bağlantısı [bağlantı sözleşmesinde](meta-connection.md) açıklanır.
 Hazırlık görevi Meta anahtarı almaz ve eski içerikleri topluca yayınlamaz; yayın
 ayrı `publish` işindedir. Hazır kart, yeşil iş, kalıcı Meta yanıt kaydı ve platform

@@ -172,7 +172,7 @@ def card(title: str, body: str, category: str, target: Path, story: bool = False
          event_details: bool = False, photo_centering: tuple[float, float] = (0.5, 0.5), compact: bool = False,
          legacy_outage: bool = False, story_details: bool = False, text_review: bool = False, source_photo: bool = False,
          caption_note: bool = False, brand_version: str = BRAND_VERSION, editorial_layout: bool = False,
-         one_scale: bool = True, fill_hero: bool = False):
+         one_scale: bool = True, fill_hero: bool = False, text_card: bool = False):
     """Fixed branding and a per-item illustration, never a shared news scene."""
     if editorial_layout:
         from .editorial_render import editorial_card
@@ -180,7 +180,7 @@ def card(title: str, body: str, category: str, target: Path, story: bool = False
                               illustration=illustration, preview=preview, event_details=event_details,
                               photo_centering=photo_centering, story_details=story_details,
                               source_photo=source_photo, caption_note=caption_note, brand_version=brand_version,
-                              fixed_scale=one_scale, fill_hero=fill_hero)
+                              fixed_scale=one_scale, fill_hero=fill_hero, text_card=text_card)
     width, height = 1080, 1920 if story else 1350
     block = partial(text_block, strict=text_review)
     top, bottom = (260, 1600) if story else (0, 1260)
@@ -316,7 +316,9 @@ def render_post(post: dict, public_dir: Path, illustrations: dict[int, Path] | N
                  # A story-only card has no feed post whose caption it could point to.
                  caption_note=note and i==0 and not (fmt == 'story' and mutable and story_only(post)),
                  brand_version=version_for(post), editorial_layout=editorial(post),
-                 one_scale=fixed_scale(post), fill_hero=filled_hero(post))
+                 one_scale=fixed_scale(post), fill_hero=filled_hero(post),
+                 # Only the marked news text card (visual_policy.TEXT_CARD) uses its layout.
+                 text_card=i == 0 and post.get('visual_fallback') is not None)
             assets[fmt].append(relative)
     return assets
 
