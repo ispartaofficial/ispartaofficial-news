@@ -41,6 +41,30 @@ indirme ve kalite reddi dahil, hâlâ en fazla ikidir. Aynı kayda tur içinde t
 bakılmaz. `source_checks` ile kaynak sayfası kontrolü ayrı görünür. Görsel bekleme
 sonucu işletim kaydında normal bekleme olarak saklanır; servis hatası sayılmaz.
 
+## Son çare: haber metin kartı — 13 Aralık 2026
+
+11–12 Aralık'ta günde yaklaşık on yayın kontrolü `awaiting_content_visual` ile
+bitti; kaynağında kullanılabilir fotoğraf olmayan haberler süresi dolana kadar
+bekleyip düştü. Artık yalnız **haber** (`kind=news`, story-only olmayan) kartı,
+ilk hazırlanışından **3 saat** sonra hâlâ kaynak fotoğrafı veya izinli görseli
+yoksa mevcut markalı tipografik kartla (logo, başlık, kısa özet, "Detaylar
+açıklamada.") yayınlanabilir. Kartta fotoğraf alanı yoktur; yapay zekâ sahnesi,
+stok resim veya başka haberin fotoğrafı kullanılmaz (`article_scenes_enabled`
+kapalı kalır). Kartın kendi görsel incelemesi (`content-visual-v3`, JPEG
+özetleri, yayın öncesi Pages doğrulaması) diğer kartlarla aynıdır.
+
+Neden 3 saat: araştırma yarım saatte bir çalışır; bu süre makalenin kendi
+fotoğrafına altı tur, bir saatlik ağ hatası beklemesine en az iki yeniden
+deneme ve diğer kaynaklardaki aynı haberin fotoğraf aramasını bırakır. Güncel
+haber ilk görülüşünden 8 saat sonra "anında yayın" dışına çıkar ve 48 saatte
+düşer; 3 saat haberi aynı gün içinde, bayatlamadan yayınlatır.
+
+Karar araştırma turunda `visual_fallback: news-text-card-v1` işaretiyle verilir
+ve görsel inceleme özetine dahildir. Sonradan gerçek fotoğraf bağlanırsa işaret
+kalkar ve fotoğraflı kart öncelik alır. Etkinlik, takvim, seçki ve diğer kart
+türleri eskisi gibi görsel bekler. Tarafsızlık, hassas içerik, reklam, kaynak
+güncelliği ve tekrar kapıları değişmez.
+
 Bilet sağlayıcısının `/seans/<id>` adresi için üst etkinlik sayfası okunur;
 orijinal seans adresi, başlığı, tam tarihi ve mekânı bu sayfada yine birebir
 doğrulanır. Üst sayfanın herhangi bir afişi seans eşleşmesi yerine geçmez.

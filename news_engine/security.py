@@ -14,7 +14,7 @@ ITEM_FIELDS = {"kind", "title", "description", "url", "source_id", "source_name"
                "local_evidence"}
 PUBLIC_ITEM_FIELDS = ITEM_FIELDS - {"identity", "local_evidence"}
 POST_FIELDS = {"id", "item_id", "revision", "kind", "due_at", "title", "caption", "category", "source_urls", "event_ids", "slides", "created_at", "formats",
-               "publish_format", "parent_post_id", "story_asset", "story_index", "published_at", "status", "container_id", "media_id", "illustration_keys", "source_photo_keys", "visual_review", "card_layout", "brand_version", "delivery_error", "immediate", "resolution"}
+               "publish_format", "parent_post_id", "story_asset", "story_index", "published_at", "status", "container_id", "media_id", "illustration_keys", "source_photo_keys", "visual_review", "card_layout", "brand_version", "delivery_error", "immediate", "resolution", "visual_fallback"}
 # How an owner-run status read closed an open claim (news_engine.resolve).
 RESOLUTIONS = frozenset(("container_published", "container_expired", "container_error", "container_finished"))
 SECRET_PATTERN = re.compile(
@@ -296,6 +296,8 @@ def validate_state(path: Path):
                         raise ValueError('Invalid claim resolution')
                     if table=='posts' and 'immediate' in payload and payload['immediate'] is not True:
                         raise ValueError('Invalid immediate publication marker')
+                    if table=='posts' and 'visual_fallback' in payload and payload['visual_fallback']!='news-text-card-v1':
+                        raise ValueError('Invalid visual fallback marker')
                     if table=='posts' and 'card_layout' in payload:
                         from .card_layout import SUPPORTED
                         if payload['card_layout'] not in SUPPORTED:

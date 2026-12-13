@@ -195,6 +195,8 @@ def queue_item(store: Store, item: dict, kind: str, due: datetime, at: datetime)
         post['card_layout']=previous['card_layout']
     if 'brand_version' in previous:
         post['brand_version']=previous['brand_version']
+    if 'visual_fallback' in previous:
+        post['visual_fallback']=previous['visual_fallback']
     if "visual_review" in previous:
         post['visual_review'] = deepcopy(previous['visual_review'])
     post["caption"] = generated_image_caption(post["caption"], bool(post.get("illustration_keys")))
