@@ -33,6 +33,46 @@ def delivery_error(exc: Exception) -> str:
     return 'media_processing' if str(exc).startswith('Meta media') else 'unverified_response'
 
 
+class MetaAPIError(RuntimeError):
+    """A failed Graph call: HTTP status and Meta's numeric error fields only.
+
+    Meta's message text is never kept (it can echo request values). 14 Dec
+    2026: the 08:00 weather story ended `uncertain` and nothing in the job
+    log said which call failed or how Meta answered.
+    """
+
+    def __init__(self, status: int, code=None, subcode=None, transient=None):
+        self.status, self.code, self.subcode, self.transient = status, code, subcode, transient
+        super().__init__(f"Meta API request failed (HTTP {status})")
+
+
+def _meta_error_fields(response):
+    try:
+        error = response.json().get('error')
+    except Exception:  # Any unreadable body: the HTTP status is still reported.
+        return None, None, None
+    if not isinstance(error, dict):
+        return None, None, None
+
+    def number(value):
+        return value if type(value) is int and 0 <= value < 10**9 else None
+    transient = error.get('is_transient')
+    return number(error.get('code')), number(error.get('error_subcode')), transient if isinstance(transient, bool) else None
+
+
+def _edge(path: str) -> str:
+    """The Graph edge without account/container/media numbers, e.g. `{id}/media`."""
+    return '/'.join('{id}' if re.fullmatch(r'\d{1,32}', part) else part for part in path.split('/'))[:60]
+
+
+def error_detail(exc: Exception) -> dict:
+    """Log-safe failure facts: panel code plus Meta's numeric code/subcode."""
+    detail = {'error': delivery_error(exc)}
+    if isinstance(exc, MetaAPIError):
+        detail.update(meta_code=exc.code, meta_subcode=exc.subcode, meta_transient=exc.transient)
+    return detail
+
+
 class Instagram:
     def __init__(self, session=None):
         self.session = session or requests.Session()
@@ -59,7 +99,13 @@ class Instagram:
                                         data=params if method != "GET" else None, timeout=(8, 30), allow_redirects=False)
         # Do not propagate a response body, request URL, token or raw API error to logs.
         if not response.ok or 300 <= response.status_code < 400:
-            raise RuntimeError(f"Meta API request failed (HTTP {response.status_code})")
+            code, subcode, transient = _meta_error_fields(response)
+            import json
+            import sys
+            print('meta_api_error ' + json.dumps({'method': method, 'edge': _edge(path), 'http': response.status_code,
+                                                  'code': code, 'subcode': subcode, 'transient': transient}),
+                  file=sys.stderr)
+            raise MetaAPIError(response.status_code, code, subcode, transient)
         try:
             value = response.json()
         except ValueError:
