@@ -99,6 +99,11 @@ class Store:
             CREATE TABLE IF NOT EXISTS office_posts (
               id TEXT PRIMARY KEY, day TEXT NOT NULL, status TEXT NOT NULL,
               claimed_at TEXT NOT NULL, container_id TEXT, media_id TEXT, permalink TEXT);
+
+            CREATE TABLE IF NOT EXISTS office_stories (
+              id TEXT PRIMARY KEY, day TEXT NOT NULL, status TEXT NOT NULL,
+              claimed_at TEXT NOT NULL, container_ids TEXT NOT NULL DEFAULT '[]',
+              media_ids TEXT NOT NULL DEFAULT '[]');
         """)
         self.db.commit()
 
