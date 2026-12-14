@@ -21,5 +21,6 @@
   "source_photos_enabled": true,
   "pharmacy_stories_enabled": true,
   "city_features_enabled": true,
-  "office_queue_enabled": true
+  "office_queue_enabled": true,
+  "office_story_enabled": true
 }

@@ -78,7 +78,7 @@ def validate_state(path: Path):
     db = sqlite3.connect(f"file:{path.resolve()}?mode=ro", uri=True)
     try:
         tables = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-        if not tables <= {"items", "posts", "withheld", "runs", "candidates", "annotations", "illustrations", "illustration_days", "source_photos", "source_photo_retries", "source_health", "facebook_deliveries", "publication_checks", "weather_stories", "learning_profile", "source_checks", "delivery_audits", "learning_samples", "installation", "pharmacy_stories", "credential_capsules", "city_features", "office_posts"}:
+        if not tables <= {"items", "posts", "withheld", "runs", "candidates", "annotations", "illustrations", "illustration_days", "source_photos", "source_photo_retries", "source_health", "facebook_deliveries", "publication_checks", "weather_stories", "learning_profile", "source_checks", "delivery_audits", "learning_samples", "installation", "pharmacy_stories", "credential_capsules", "city_features", "office_posts", "office_stories"}:
             raise ValueError("Unexpected state tables")
         if 'installation' not in tables or [r[0] for r in db.execute('SELECT repository FROM installation')] != ['ispartaofficial/ispartaofficial-news']:
             raise ValueError('Independent Isparta state identity required')
@@ -112,6 +112,16 @@ def validate_state(path: Path):
                 for row in db.execute('SELECT * FROM office_posts'):
                     assert_no_secrets(row)
                     validate_row(row)
+                continue
+            if table == 'office_stories':
+                from .office_queue import STORY_COLUMNS, validate_story_row
+                if [r[1] for r in db.execute('PRAGMA table_info(office_stories)')] != STORY_COLUMNS:
+                    raise ValueError('Unexpected office story fields')
+                if db.execute('SELECT COUNT(*) FROM office_stories').fetchone()[0] > 2000:
+                    raise ValueError('Office story history exceeds limit')
+                for row in db.execute('SELECT * FROM office_stories'):
+                    assert_no_secrets(row)
+                    validate_story_row(row)
                 continue
             if table == 'pharmacy_stories':
                 from .pharmacy_data import validate_record

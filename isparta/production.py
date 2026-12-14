@@ -51,11 +51,18 @@ def main():
                 if target := os.getenv('GITHUB_STEP_SUMMARY'):
                     with Path(target).open('a', encoding='utf-8') as out:
                         out.write('### Ofis kuyruğu\n\n```json\n' + json.dumps(office, indent=2, ensure_ascii=False) + '\n```\n')
+                # Owner-approved office story (14 Dec 2026): its own daily limit,
+                # same-day catch-up until 14:00, sent after the posts above.
+                from news_engine.office_queue import publish_story as publish_office_story
+                office_story = publish_office_story(store, now(), SITE, checkpoint=lambda: persist(path))
+                if target := os.getenv('GITHUB_STEP_SUMMARY'):
+                    with Path(target).open('a', encoding='utf-8') as out:
+                        out.write('### Ofis story\n\n```json\n' + json.dumps(office_story, indent=2, ensure_ascii=False) + '\n```\n')
                 from news_engine.delivery_audit import refresh
                 observations = refresh(store)
                 print(json.dumps({'publication': result, 'city_feature': city, 'office_queue': office,
-                                  'observation': observations}))
-                if city['status'] == 'uncertain' or office['status'] == 'uncertain':
+                                  'office_story': office_story, 'observation': observations}))
+                if city['status'] == 'uncertain' or office['status'] == 'uncertain' or office_story['status'] == 'uncertain':
                     raise SystemExit(1)
                 if alarming(store, result, now()):
                     raise SystemExit(1)
