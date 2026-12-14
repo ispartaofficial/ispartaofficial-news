@@ -21,7 +21,10 @@ RESULTS = {'prepared', 'published', 'already_published', 'outside_window', 'disa
            'media_not_deployed', 'awaiting_resolution', 'uncertain', 'account_mismatch',
            'forecast_temperature_missing', 'forecast_district_missing', 'forecast_period_missing',
            'source_timeout', 'source_tls_failed', 'source_http_error', 'source_connection_failed',
-           'source_robots_denied', 'forecast_text_unreadable'}
+           'source_robots_denied', 'forecast_text_unreadable',
+           # Self-resolution of an uncertain claim (weather.resolve_weather): one
+           # retry of a claim proven unsent, its failure, and the final unsent day.
+           'retry_publishing', 'retry_uncertain', 'not_published'}
 
 
 def validate_forecast(value):

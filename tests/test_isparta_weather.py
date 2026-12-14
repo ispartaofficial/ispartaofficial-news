@@ -358,3 +358,190 @@ def test_frozen_claim_is_not_rewritten_to_repair_rendering(prepared, monkeypatch
     with pytest.raises(ValueError, match='readable'):
         w.export_weather(prepared, tmp_path/'public', AT)
     assert prepared.rows('SELECT * FROM weather_stories') == frozen
+
+
+# 14 Dec 2026: the 08:00 container call failed; the claim stayed `uncertain`
+# and no later run of the hour sent or resolved the story.
+UTC_CLAIM = '2026-10-24T05:00:20+0000'  # 08:00:20 TR, inside the claim's own job
+
+
+class ResolvingAPI(API):
+    """Records every GET separately; any other call or container is a mutation."""
+
+    def __init__(self, *args, state='FINISHED', stories=(), **kwargs):
+        super().__init__(*args, **kwargs)
+        self.state, self.stories, self.gets = state, list(stories), []
+        self.publish_fail = self.stories_fail = False
+
+    def call(self, path, method=None, **kwargs):
+        if method == 'GET' and path != 'me':
+            self.gets.append(path)
+            if path.endswith('/stories'):
+                assert kwargs['fields'] == 'id,timestamp'
+                if self.stories_fail:
+                    raise RuntimeError('Meta API request failed (HTTP 500)')
+                return {'data': list(self.stories)}
+            assert kwargs == {'fields': 'status_code'}
+            return {'status_code': self.state}
+        if path.endswith('/media_publish') and self.publish_fail:
+            self.mutations.append(('publish', path, kwargs))
+            raise requests.Timeout()
+        return super().call(path, method, **kwargs)
+
+
+def uncertain_at_eight(store, api, *, after_container=False):
+    if after_container:
+        api.publish_fail = True
+    else:
+        api.fail = True
+    assert w.publish_weather(store, AT, SITE, api, lambda: None)['status'] == 'uncertain'
+    api.fail = api.publish_fail = False
+    api.manifest['weather_story']['status'] = 'uncertain'  # The next deploy shows the open claim.
+    api.mutations.clear()
+    row = store.rows('SELECT * FROM weather_stories')[0]
+    assert row['status'] == 'uncertain' and row['last_result'] == 'uncertain'
+    return row
+
+
+def test_unsent_claim_is_proven_by_get_and_sent_once_in_the_same_hour(prepared):
+    api = ResolvingAPI()
+    assert uncertain_at_eight(prepared, api)['container_id'] is None
+    saved = []
+    def checkpoint():
+        row = prepared.rows('SELECT * FROM weather_stories')[0]
+        validate_record(row)
+        saved.append((row['status'], row['last_result'], len(api.gets), len(api.mutations)))
+    at = AT+timedelta(minutes=17)
+    result = w.publish_weather(prepared, at, SITE, api, checkpoint)
+    assert result == {'status': 'published', 'resolution': 'retried'}
+    # Story list read before the retry claim; the claim saved before any mutation.
+    assert api.gets == [w.ACCOUNT+'/stories']
+    assert saved[0] == ('publishing', 'retry_publishing', 1, 0)
+    assert [m[0] for m in api.mutations] == ['container', 'publish']
+    row = prepared.rows('SELECT * FROM weather_stories')[0]
+    assert (row['status'], row['media_id'], row['last_result']) == ('published', '222', 'published')
+    assert row['published_at'] == at.isoformat()
+    assert w.publish_weather(prepared, at+timedelta(minutes=15), SITE, api, checkpoint)['status'] == 'already_published'
+    assert len(api.mutations) == 2
+
+
+def test_a_failed_retry_is_never_sent_a_third_time(prepared):
+    api = ResolvingAPI()
+    uncertain_at_eight(prepared, api)
+    api.fail = True
+    result = w.publish_weather(prepared, AT+timedelta(minutes=17), SITE, api, lambda: None)
+    assert result['status'] == 'uncertain' and result['resolution'] == 'retried'
+    assert prepared.rows('SELECT last_result FROM weather_stories')[0]['last_result'] == 'retry_uncertain'
+    api.fail = False
+    api.mutations.clear()
+    assert w.publish_weather(prepared, AT+timedelta(minutes=32), SITE, api, lambda: None) == {
+        'status': 'not_published', 'resolution': 'retry_spent'}
+    assert w.publish_weather(prepared, AT+timedelta(minutes=47), SITE, api, lambda: None)['status'] == 'awaiting_resolution'
+    assert api.mutations == []
+    row = prepared.rows('SELECT * FROM weather_stories')[0]
+    assert (row['status'], row['last_result']) == ('uncertain', 'not_published')
+    validate_record(row)
+
+
+@pytest.mark.parametrize('story', [{'id': '333', 'timestamp': UTC_CLAIM}, {'id': '333'},
+                                   {'id': '333', 'timestamp': 'yesterday'}])
+def test_an_unrecorded_story_from_the_claim_window_keeps_it_open(prepared, story):
+    api = ResolvingAPI(stories=[story])
+    uncertain_at_eight(prepared, api)
+    result = w.publish_weather(prepared, AT+timedelta(minutes=17), SITE, api, lambda: None)
+    assert result == {'status': 'awaiting_resolution', 'resolution': 'unknown_story_present'}
+    assert api.mutations == []
+    assert prepared.rows('SELECT status FROM weather_stories')[0]['status'] == 'uncertain'
+
+
+def test_recorded_or_older_stories_do_not_hold_the_retry(prepared):
+    api = ResolvingAPI(stories=[{'id': '444', 'timestamp': UTC_CLAIM},
+                                {'id': '555', 'timestamp': '2026-10-23T18:00:00+0000'}])
+    uncertain_at_eight(prepared, api)
+    with prepared.db:
+        prepared.db.execute("INSERT INTO posts(id,item_id,revision,kind,due_at,status,payload,container_id,media_id) "
+                            "VALUES('a'||hex(randomblob(4)),NULL,1,'news',?,'published','{}','1','444')", (AT.isoformat(),))
+    result = w.publish_weather(prepared, AT+timedelta(minutes=17), SITE, api, lambda: None)
+    assert result['status'] == 'published'
+
+
+def test_a_published_container_is_recorded_with_its_story_and_never_resent(prepared):
+    api = ResolvingAPI(state='PUBLISHED', stories=[{'id': '333', 'timestamp': UTC_CLAIM}])
+    assert uncertain_at_eight(prepared, api, after_container=True)['container_id'] == '111'
+    result = w.publish_weather(prepared, AT+timedelta(minutes=17), SITE, api, lambda: None)
+    assert result == {'status': 'published', 'resolution': 'found_published'}
+    assert api.mutations == [] and api.gets == ['111', w.ACCOUNT+'/stories']
+    row = prepared.rows('SELECT * FROM weather_stories')[0]
+    assert (row['status'], row['container_id'], row['media_id']) == ('published', '111', '333')
+    validate_record(row)
+
+
+def test_a_published_container_without_one_clear_story_stays_open(prepared):
+    api = ResolvingAPI(state='PUBLISHED')
+    uncertain_at_eight(prepared, api, after_container=True)
+    result = w.publish_weather(prepared, AT+timedelta(minutes=17), SITE, api, lambda: None)
+    assert result == {'status': 'awaiting_resolution', 'resolution': 'published_unidentified'}
+    assert api.mutations == []
+
+
+def test_an_unused_container_is_proven_unsent_and_retried(prepared):
+    api = ResolvingAPI(state='FINISHED')
+    uncertain_at_eight(prepared, api, after_container=True)
+    result = w.publish_weather(prepared, AT+timedelta(minutes=17), SITE, api, lambda: None)
+    assert result == {'status': 'published', 'resolution': 'retried'}
+    assert [m[0] for m in api.mutations] == ['container', 'publish']
+
+
+@pytest.mark.parametrize('state,stories_fail,code', [('IN_PROGRESS', False, 'container_in_progress'),
+                                                     ('SOMETHING', False, 'container_unknown'),
+                                                     ('FINISHED', True, 'read_failed')])
+def test_unclear_evidence_never_sends(prepared, state, stories_fail, code):
+    api = ResolvingAPI(state=state)
+    uncertain_at_eight(prepared, api, after_container=True)
+    api.stories_fail = stories_fail
+    result = w.publish_weather(prepared, AT+timedelta(minutes=17), SITE, api, lambda: None)
+    assert result['status'] == 'awaiting_resolution' and result['resolution'] == code
+    assert api.mutations == []
+
+
+def test_no_resolution_read_right_after_the_claim_or_after_the_hour(prepared):
+    api = ResolvingAPI()
+    uncertain_at_eight(prepared, api)
+    assert w.publish_weather(prepared, AT+timedelta(minutes=9), SITE, api, lambda: None)['status'] == 'awaiting_resolution'
+    assert w.publish_weather(prepared, AT+timedelta(minutes=61), SITE, api, lambda: None)['status'] == 'outside_window'
+    assert api.gets == [] and api.mutations == []
+
+
+def test_retry_still_requires_the_deployed_card(prepared):
+    api = ResolvingAPI()
+    uncertain_at_eight(prepared, api)
+    api.manifest['weather_story']['status'] = 'blocked'
+    result = w.publish_weather(prepared, AT+timedelta(minutes=17), SITE, api, lambda: None)
+    assert result == {'status': 'media_not_deployed', 'resolution': 'not_published'}
+    assert api.mutations == []
+    assert prepared.rows('SELECT last_result FROM weather_stories')[0]['last_result'] == 'uncertain'
+
+
+def test_failure_names_the_call_and_metas_numeric_code_only(prepared, capsys):
+    from news_engine.instagram import Instagram, MetaAPIError
+    class Session:
+        def request(self, method, url, **kwargs):
+            body = {'error': {'message': 'secret-looking text', 'code': 2, 'error_subcode': 2207051,
+                              'is_transient': True, 'fbtrace_id': 'x'}}
+            return type('R', (), {'ok': False, 'status_code': 500, 'json': lambda self: body})()
+    meta = Instagram(Session())
+    with pytest.raises(MetaAPIError) as raised:
+        meta.call(w.ACCOUNT+'/media', image_url='https://example.test/a.jpg', media_type='STORIES')
+    assert (raised.value.status, raised.value.code, raised.value.subcode, raised.value.transient) == (500, 2, 2207051, True)
+    log = capsys.readouterr().err
+    assert '"edge": "{id}/media"' in log and '"http": 500' in log and '"code": 2' in log
+    assert 'secret' not in log and 'example.test' not in log and w.ACCOUNT not in log
+
+    api = ResolvingAPI()
+    def failing(*args):
+        api.mutations.append(('container',))
+        raise raised.value
+    api.container = failing
+    result = w.publish_weather(prepared, AT, SITE, api, lambda: None)
+    assert result == {'status': 'uncertain', 'stage': 'container', 'error': 'http_500',
+                      'meta_code': 2, 'meta_subcode': 2207051, 'meta_transient': True}
