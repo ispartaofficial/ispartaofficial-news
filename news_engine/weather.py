@@ -188,7 +188,8 @@ class ReadyWeather:
     url: str
 
 
-def _weather_readiness(store, at, site_url, api):
+def _weather_readiness(store, at, site_url, api, *, retry=False):
+    """`retry`: the day's first claim was proven unsent (see resolve_weather)."""
     if not _profile_enabled() or not api.enabled():
         return {'status': 'disabled'}
     if (api.account != ACCOUNT or getattr(api, 'auth_mode', None) != 'instagram_login'
@@ -203,9 +204,9 @@ def _weather_readiness(store, at, site_url, api):
     row = rows[0]
     if row['status'] == 'published':
         return {'status': 'already_published'}
-    if row['status'] in ('publishing', 'uncertain'):
+    if row['status'] == 'publishing' or (row['status'] == 'uncertain' and not retry):
         return {'status': 'awaiting_resolution'}
-    if row['status'] != 'prepared' or not row['forecast']:
+    if row['status'] != ('uncertain' if retry else 'prepared') or not row['forecast']:
         return {'status': row['last_result'] if row['status'] == 'blocked' else 'source_unavailable'}
     forecast = json.loads(row['forecast'])
     if not fresh(forecast, at):
@@ -219,7 +220,8 @@ def _weather_readiness(store, at, site_url, api):
         expected = f'media/{asset_id(forecast)}/story-1.jpg'
         hashes = deployed.get('sha256', {})
         if (snapshot.get('demo') is not False or snapshot.get('brand', {}).get('version') != BRAND_VERSION
-                or deployed.get('status') != 'prepared' or deployed.get('forecast') != forecast
+                or deployed.get('status') not in (CLAIMED_CARD if retry else ('prepared',))
+                or deployed.get('forecast') != forecast
                 or deployed.get('display_condition') != display_condition(forecast)
                 or deployed.get('asset') != expected or deployed.get('asset_id') != asset_id(forecast)
                 or set(hashes) != {expected} or not re.fullmatch(r'[a-f0-9]{64}', hashes[expected])):
@@ -247,6 +249,8 @@ def publish_weather(store, at, site_url, adapter=None, checkpoint=None):
     from .instagram import Instagram
     api = adapter or Instagram()
     ready = _weather_readiness(store, at, site_url, api)
+    if ready == {'status': 'awaiting_resolution'}:
+        return resolve_weather(store, at, site_url, api, checkpoint)
     if not isinstance(ready, ReadyWeather):
         return ready
     try:
@@ -260,27 +264,164 @@ def publish_weather(store, at, site_url, adapter=None, checkpoint=None):
                                    (at.isoformat(), ready.day, ready.forecast_json))
     if changed.rowcount != 1:
         return {'status': 'awaiting_resolution'}
+    return _deliver(store, api, ready, checkpoint, failed='uncertain')
+
+
+def _deliver(store, api, ready, checkpoint, *, failed):
+    """Container, wait, media_publish for a claim already marked `publishing`."""
+    from .instagram import error_detail
     checkpoint()  # Required remote claim before the first Meta mutation.
+    stage = 'container'
     try:
         container = api.container([ready.url], '', True)
         if not isinstance(container, str) or not re.fullmatch(r'\d{1,32}', container):
             raise ValueError('Invalid weather container identity')
         with store.db:
             store.db.execute('UPDATE weather_stories SET container_id=? WHERE day=?', (container, ready.day))
+        stage = 'container_saved'
         checkpoint()
+        stage = 'wait'
         api.wait(container)
+        stage = 'media_publish'
         media = api.call(f'{api.account}/media_publish', creation_id=container)['id']
         if not isinstance(media, str) or not re.fullmatch(r'\d{1,32}', media):
             raise ValueError('Invalid weather media identity')
+        stage = 'published_saved'
         with store.db:
             store.db.execute("UPDATE weather_stories SET status='published',media_id=?,last_result='published' WHERE day=?", (media, ready.day))
         checkpoint()
         return {'status': 'published'}
-    except (requests.RequestException, RuntimeError, KeyError, ValueError, TypeError):
+    except (requests.RequestException, RuntimeError, KeyError, ValueError, TypeError) as exc:
         with store.db:
-            store.db.execute("UPDATE weather_stories SET status='uncertain',last_result='uncertain' WHERE day=?", (ready.day,))
+            store.db.execute("UPDATE weather_stories SET status='uncertain',last_result=? WHERE day=? AND status='publishing'",
+                             (failed, ready.day))
         checkpoint()
-        return {'status': 'uncertain'}
+        # Which call failed and Meta's numeric code; never a body, URL or token.
+        return {'status': 'uncertain', 'stage': stage, **error_detail(exc)}
+
+
+# An earlier job of the same production lock has ended by then; a story that a
+# claim published carries a timestamp inside the job's own lifetime (35 min).
+RESOLVE_AFTER = timedelta(minutes=10)
+CLAIM_SPAN = timedelta(minutes=45)
+CLAIMED_CARD = ('prepared', 'publishing', 'uncertain')
+UNUSED_CONTAINER = ('FINISHED', 'ERROR', 'EXPIRED')
+
+
+def _story_stamp(value):
+    try:
+        stamp = datetime.strptime(value, '%Y-%m-%dT%H:%M:%S%z')
+    except (TypeError, ValueError):
+        return None
+    return stamp
+
+
+def _known_media(store):
+    """Every media id this factory recorded; a story outside it is someone else's or unknown."""
+    known = set()
+    for table in ('posts', 'weather_stories', 'city_features'):
+        known.update(r['media_id'] for r in store.rows(f'SELECT media_id FROM {table} WHERE media_id IS NOT NULL'))
+    for table in ('pharmacy_stories', 'office_stories'):
+        for r in store.rows(f'SELECT media_ids FROM {table}'):
+            values = json.loads(r['media_ids'] or '[]')
+            known.update(v for v in values if isinstance(v, str))
+    return known
+
+
+def _unclaimed_stories(store, api, claimed):
+    """Current account stories not recorded by us that could belong to this claim.
+
+    A story without a readable timestamp counts as possibly ours.
+    """
+    value = api.call(f'{api.account}/stories', 'GET', fields='id,timestamp', limit=100)
+    data = value.get('data')
+    if (not isinstance(data, list) or (value.get('paging') or {}).get('next')
+            or any(not isinstance(v, dict) or not isinstance(v.get('id'), str) or not re.fullmatch(r'\d{1,32}', v['id'])
+                   for v in data)):
+        raise ValueError('Unreadable story list')
+    known = _known_media(store)
+    found = []
+    for story in data:
+        if story['id'] in known:
+            continue
+        stamp = _story_stamp(story.get('timestamp'))
+        if stamp is None or claimed - timedelta(minutes=2) <= stamp <= claimed + CLAIM_SPAN:
+            found.append((story['id'], stamp))
+    return found
+
+
+def _delivery_outcome(store, api, row, claimed):
+    """`published` (+ media id), `not_published`, or a code that keeps the claim open. GET only."""
+    if row['container_id']:
+        state = api.call(row['container_id'], 'GET', fields='status_code').get('status_code')
+        if state == 'PUBLISHED':
+            stories = _unclaimed_stories(store, api, claimed)
+            if len(stories) == 1 and stories[0][1] is not None:
+                return 'published', stories[0][0]
+            return 'published_unidentified', None
+        if state not in UNUSED_CONTAINER:
+            return 'container_in_progress' if state == 'IN_PROGRESS' else 'container_unknown', None
+    # No saved container: media_publish only ever follows a saved, checkpointed
+    # container, so this claim never reached it. The story list must agree.
+    if _unclaimed_stories(store, api, claimed):
+        return 'unknown_story_present', None
+    return 'not_published', None
+
+
+def resolve_weather(store, at, site_url, api, checkpoint):
+    """Close today's `uncertain` weather claim from GET evidence; retry at most once.
+
+    14 Dec 2026: the 08:00 container call failed, the claim became `uncertain`
+    and every later run of the hour answered `awaiting_resolution`. Published
+    evidence records the media id. A claim proven unsent is sent again once,
+    in the same 08:00 hour, and only from the first claim (`last_result`
+    `uncertain`); a failed retry ends `retry_uncertain`, then `not_published`.
+    Anything unclear stays open, so a story is never sent twice.
+    """
+    from .instagram import error_detail
+    day = at.date().isoformat()
+    rows = store.rows('SELECT * FROM weather_stories WHERE day=?', (day,))
+    row = rows[0] if rows else None
+    if (not row or row['status'] != 'uncertain' or row['media_id']
+            or row['last_result'] not in ('uncertain', 'retry_uncertain')):
+        return {'status': 'awaiting_resolution'}
+    claimed = datetime.fromisoformat(row['published_at'])
+    if at - claimed < RESOLVE_AFTER:
+        return {'status': 'awaiting_resolution', 'resolution': 'too_recent'}
+    try:
+        if not account_matches(api):
+            return {'status': 'account_mismatch'}
+        outcome, media = _delivery_outcome(store, api, row, claimed)
+    except (requests.RequestException, RuntimeError, ValueError, TypeError, KeyError, AttributeError) as exc:
+        return {'status': 'awaiting_resolution', 'resolution': 'read_failed', **error_detail(exc)}
+    if outcome == 'published':
+        with store.db:
+            changed = store.db.execute("UPDATE weather_stories SET status='published',media_id=?,last_result='published' "
+                                       "WHERE day=? AND status='uncertain' AND container_id=? AND media_id IS NULL",
+                                       (media, day, row['container_id']))
+        if changed.rowcount != 1:
+            return {'status': 'awaiting_resolution', 'resolution': 'changed'}
+        checkpoint()
+        return {'status': 'published', 'resolution': 'found_published'}
+    if outcome != 'not_published':
+        return {'status': 'awaiting_resolution', 'resolution': outcome}
+    if row['last_result'] == 'retry_uncertain':
+        with store.db:
+            store.db.execute("UPDATE weather_stories SET last_result='not_published' "
+                             "WHERE day=? AND status='uncertain' AND last_result='retry_uncertain'", (day,))
+        checkpoint()
+        return {'status': 'not_published', 'resolution': 'retry_spent'}
+    ready = _weather_readiness(store, at, site_url, api, retry=True)
+    if not isinstance(ready, ReadyWeather):
+        return {**ready, 'resolution': 'not_published'}  # The next run of the hour checks again.
+    with store.db:
+        changed = store.db.execute("UPDATE weather_stories SET status='publishing',published_at=?,container_id=NULL,"
+                                   "last_result='retry_publishing' WHERE day=? AND status='uncertain' AND last_result='uncertain' "
+                                   "AND forecast=? AND media_id IS NULL AND container_id IS ?",
+                                   (at.isoformat(), day, ready.forecast_json, row['container_id']))
+    if changed.rowcount != 1:
+        return {'status': 'awaiting_resolution', 'resolution': 'changed'}
+    return {**_deliver(store, api, ready, checkpoint, failed='retry_uncertain'), 'resolution': 'retried'}
 
 
 def run_weather(store, site_url, adapter=None, checkpoint=None, *, wait_for_target=False,

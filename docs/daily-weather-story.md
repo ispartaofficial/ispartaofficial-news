@@ -16,7 +16,18 @@ Yayın sırasında kaynak kontrolü en fazla 90 dakika eski olmalı; doğru gün
 
 ## Kalıcı yayın ve izinler
 
-Her yerel günün hava story’si weather_stories tablosunda ayrı tek iddia tutar; haberlerdeki iki gönderi ve eşleşen story sayacını, nöbetçi eczane tablosunu veya Facebook’u kullanmaz. Aynı isparta-production kilidi bütün üretim yazımlarını sıralar. Doğru Isparta hesap kimliği kontrol edilir. İlk Meta yazımından önce kalıcı iddia uzakta saklanır; belirsiz veya başlamış iddia otomatik sıfırlanmaz ve tekrar gönderilmez. Önceki gerçek yayınlar ve medya kayıtları korunur.
+Her yerel günün hava story’si weather_stories tablosunda ayrı tek iddia tutar; haberlerdeki iki gönderi ve eşleşen story sayacını, nöbetçi eczane tablosunu veya Facebook’u kullanmaz. Aynı isparta-production kilidi bütün üretim yazımlarını sıralar. Doğru Isparta hesap kimliği kontrol edilir. İlk Meta yazımından önce kalıcı iddia uzakta saklanır; başlamış (`publishing`) iddia otomatik sıfırlanmaz ve tekrar gönderilmez. Önceki gerçek yayınlar ve medya kayıtları korunur.
+
+### Belirsiz iddianın kendini çözmesi (14 Aralık 2026)
+
+14 Aralık 08:00’de container oluşturma çağrısı hata verdi; iddia `uncertain` kaldı ve saatin sonraki işleri yalnız `awaiting_resolution` dedi, story paylaşılmadı. Artık aynı günün `uncertain` hava iddiası, iddiadan en az 10 dakika sonra 08:xx içindeki bir sonraki hava işinde yalnız GET ile çözülür:
+
+- Container kaydı varsa `GET {container}?fields=status_code` okunur. `PUBLISHED` ise hesabın güncel story listesinde (`GET {hesap}/stories?fields=id,timestamp`) fabrikanın hiçbir tablosunda kayıtlı olmayan ve iddia zamanının −2/+45 dakikası içinde tek bir story varsa iddia o media_id ile `published` olur; yoksa açık kalır ve asla tekrar gönderilmez.
+- Container hiç kaydedilmediyse `media_publish` hiç çağrılmamıştır (o çağrı yalnız kaydedilmiş ve uzakta saklanmış bir container’dan sonra yapılır). Container `FINISHED`, `ERROR` veya `EXPIRED` ise de kullanılmamıştır. Bu iki durumda story listesinde aynı pencerede kayıtsız/tarihsiz bir story de yoksa iddia kesin olarak gönderilmemiş sayılır.
+- Kesin gönderilmemiş ilk iddia, aynı kart dağıtım ve tazelik kontrolleriyle **en çok bir kez** yeniden gönderilir (`retry_publishing`). Tekrar da belirsiz biterse `retry_uncertain` olur; sonraki çözümde gönderilmediği kanıtlanırsa `not_published` olarak kapanır ve bir daha gönderilmez.
+- `IN_PROGRESS`, bilinmeyen durum, okunamayan liste veya pencerede kayıtsız bir story varsa iddia belirsiz kalır; çift paylaşım riski alınmaz. 09:00 ve sonrasında yeniden deneme yoktur.
+
+Meta hatası artık iş günlüğüne yazılır: `meta_api_error` satırında yöntem, kimliksiz uç (`{id}/media` gibi), HTTP durumu ve Meta’nın sayısal `code`/`error_subcode`/`is_transient` alanları bulunur; hata metni, URL ve anahtar yazılmaz. Hava sonucu da hangi aşamada (`container`, `wait`, `media_publish` …) kaldığını gösterir.
 
 isparta.production weather girişi mevcut şifreli anahtar çözme/yenileme yolunu kullanır. Yeni Meta izni veya yeni kalıcı anahtar oluşturulmaz. Sonraki doğal yedek veya araştırma işinde yalnız GET ile kayıtlı story’nin aktif listede varlığı denetlenebilir; bu kontrol yeni paylaşım yapmaz.
 
