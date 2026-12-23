@@ -1,5 +1,15 @@
 # Bağımsız Isparta görsel üretimi
 
+## 23 Aralık 2026: yapay zekâ görsel üretimi kapalı (geçerli)
+
+Sahip, 23 Aralık 2026: "fotoğrafsız paylaşım olmasın alakasız ai görseli de olmasın
+istiyorum" ve konu sahneleri için "Kapat". Araştırma işindeki içerik hazırlama adımı
+artık `vars.ILLUSTRATIONS_ENABLED` değişkenini okumaz ve Cloudflare anahtarlarını
+almaz; iş düzeyindeki `ILLUSTRATIONS_ENABLED: 'false'` geçerlidir. Gözden geçirilmiş
+konu sahneleri dahil hiçbir yapay zekâ görseli üretilmez. Kaynağın kendi fotoğrafı
+(`SOURCE_PHOTOS_ENABLED`) değişmedi. Fotoğrafı olmayan haber yayınlanmaz (#87).
+Aşağıdaki bölümler geçmiş kayıttır; yeniden açmak ayrı bir Sahip kararı ve PR gerektirir.
+
 ## 3 Aralık 2026: Instagram "AI info" etiketi
 
 Sahip, 3 Aralık 2026: "Tamam etiket ile başla". Üretilmiş sahne taşıyan
