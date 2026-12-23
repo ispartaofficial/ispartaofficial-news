@@ -25,9 +25,6 @@ MAX_HERO_GROWTH = 240
 FITTED_SCALE = {'heading': (76, 70, 64, 58, 54, 50, 46, 42), 'date': (40, 36, 34, 32, 30),
                 'details': (36, 34, 32, 30, 28), 'summary': (40, 38, 36, 34, 32, 30),
                 'note': (28, 26, 24), 'label': (28, 26, 24, 22)}
-# The news text card (visual_policy.TEXT_CARD) has no picture slot, so its
-# heading and summary use larger steps and the block sits centred in the card.
-TEXT_CARD_SCALE = {**SCALE, 'heading': (64, 58, 52, 44), 'summary': (38, 34, 30), 'note': (28, 26)}
 
 
 class TextFields:
@@ -125,27 +122,20 @@ def _event_body(value):
     return '\n'.join(venues + fees + organizers)
 
 
-def editorial_card(title: str, body: str, category: str, target: Path, *, fill_hero=False, text_card=False, **options):
-    text_card = text_card and options.get('illustration') is None
-    image, spare = _compose(title, body, category, text_card=text_card, **options)
+def editorial_card(title: str, body: str, category: str, target: Path, *, fill_hero=False, **options):
+    image, spare = _compose(title, body, category, **options)
     if fill_hero and options.get('illustration') is not None and spare > 0:
         # Every field moves down by the same distance, so the second pass wraps
         # exactly as the first; only the picture grows.
         image, _ = _compose(title, body, category, grow=min(spare, MAX_HERO_GROWTH), **options)
-    elif text_card and spare > 1:
-        # Centre the text block; keep the first pass if anything would rewrap.
-        offset = spare // 2
-        centred, rest = _compose(title, body, category, text_card=True, offset=offset, **options)
-        if rest == spare - offset:
-            image = centred
     target.parent.mkdir(parents=True, exist_ok=True)
     image.save(target, 'JPEG', quality=95, subsampling=0)
 
 
 def _compose(title, body, category, *, story=False, index='', illustration=None, preview=False,
              event_details=False, photo_centering=(0.5, 0.5), story_details=False, source_photo=False,
-             caption_note=False, brand_version=BRAND_VERSION, fixed_scale=True, grow=0, text_card=False, offset=0):
-    sizes = TEXT_CARD_SCALE if text_card else SCALE if fixed_scale else FITTED_SCALE
+             caption_note=False, brand_version=BRAND_VERSION, fixed_scale=True, grow=0):
+    sizes = SCALE if fixed_scale else FITTED_SCALE
     width, height = 1080, 1920 if story else 1350
     top, bottom = (260, 1600) if story else (0, 1260)
     brand_top = bottom - 70
@@ -180,7 +170,7 @@ def _compose(title, body, category, *, story=False, index='', illustration=None,
     label = 'TASARIM ÖRNEĞİ' if preview else upper_tr(event_type_label(category, display_title) if event_details else news_type_label(category, display_title))
     if notice and not preview:
         label += ' • ' + notice
-    category_top = hero_bottom + 30 + offset
+    category_top = hero_bottom + 30
     for size in sizes['label']:
         label_width = int(draw.textlength(label, font=font(size, True))) + 36
         if label_width <= RIGHT - LEFT:

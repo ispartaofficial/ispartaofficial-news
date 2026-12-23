@@ -93,12 +93,11 @@ def _export(store: Store, public_dir: Path, sources: list[dict], at: datetime, d
     # Spend the bounded photo and generation budgets on the next editorial candidates,
     # before distant/old queue entries. Frozen cards retain their stored bytes.
     pending = [p for p in parents if p['status']=='prepared']
-    from .visual_policy import image_reason, text_card, text_card_due, TEXT_CARD
+    from .visual_policy import image_reason
     ranked = prioritize(store,pending,at)
     # Preparation order only: missing covers precede already-imaged drafts.
     # Social publication priority and all daily limits remain independent.
-    # A text-card fallback still counts as a missing picture here.
-    ordered = sorted(ranked,key=lambda p:image_reason(p) is None and not text_card(p)) + sorted(
+    ordered = sorted(ranked,key=lambda p:image_reason(p) is None) + sorted(
         (p for p in parents if p['status']!='prepared'),key=lambda p:p['due_at'])
     for post in ordered:
         if post["status"] in ("prepared", "published", "publishing", "uncertain"):
@@ -124,12 +123,6 @@ def _export(store: Store, public_dir: Path, sources: list[dict], at: datetime, d
             illustrations = illustrator.for_post(post,item_map,skip_indices=waiting | set(source_images))
             illustrations.update(source_images)
             if post["status"] == "prepared":
-                # A real cover found later always replaces the text card; the
-                # text card is chosen only once the picture wait is over.
-                if 0 in illustrations:
-                    post.pop('visual_fallback', None)
-                elif text_card_due(post, item_map.get(post.get('item_id')), at):
-                    post['visual_fallback'] = TEXT_CARD
                 # Research records actual assignments. The publisher renders
                 # locally with generation disabled, but uses deployed Pages
                 # assets. Clean legacy caption notes only before a claim.
