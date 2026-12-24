@@ -1,5 +1,47 @@
 # Kaynağa bağlı görseller — 22 Ekim 2026
 
+## 24 Aralık 2026: İl Özel İdaresi fotoğraf izni, SDÜ ve İl MEB fotoğrafları
+
+Sahip'in ofis sohbetindeki sözü (24 Aralık 2026): "Sdü ve aç Seferihisar adayı için,
+Isparta için il özel idareden izin aldım görsellere kullanabilirsin kaynak belirterek.
+İl milli eğitim müdürlüğüne de izin aldım orayı da ekleyebilirsin."
+
+**Isparta İl Özel İdaresi.** Kurumun robots.txt dosyası `/kurumlar` yolunu yasaklar;
+kendi haber fotoğrafları bu yoldadır. Sahip, kurumdan kaynak belirtilerek kullanım
+izni aldığını beyan etti. Bu genel bir robots atlatması değildir; istisna dardır:
+
+- Yalnız `ispartaozelidare` kaynağı, yalnız `www.ispartaozelidare.gov.tr` sunucusu,
+  yalnız `/kurumlar/ispartaozelidare.gov.tr/Haber_icerikleri/` altındaki sorgusuz
+  `jpg/png/webp` dosyaları (`news_engine/collect.py` `ROBOTS_PHOTO_PERMISSIONS`).
+- Yalnız resim okuması; HTML sayfalar, araştırma okuyucusu (`isparta/fetch.py`) ve
+  başka her yol/sunucu robots.txt'ye uymaya devam eder. Isparta Belediyesi ve
+  kaymakamlıkların aynı `/kurumlar` engeli aynen sürer.
+- Kaynak tanımında izin kaydı (`photo_permission`: kimden, kayıt tarihi, kapsam,
+  şart, kredi) eksiksiz olmalıdır; kayıt yoksa veya eksikse istisna kapanır.
+- Bu fotoğrafla hazırlanan her kartın açıklamasına `Kaynak:` satırının altına
+  "Fotoğraf: Isparta İl Özel İdaresi" yazılır. Satır sığmazsa (açıklama sınırı,
+  kaynak satırı yok) kart `photo_credit_missing` ile bekletilir; kredisiz yayın
+  yapılmaz. Fotoğraf başka bir kaynağın aynı haberine bağış olarak kullanılırsa da
+  aynı kredi yazılır.
+- Normal tür/boyut, yönlendirme yasağı, makale kimliği (başlık, tarih, adres) ve
+  başka haberde kullanım kapıları değişmedi.
+
+**SDÜ haberleri.** Gövde fotoğrafları kendi sunucusunda (`/SDU_Files/Images/`) ve
+robots izinlidir. Sayfa yalnız güncelleme gününü yazdığı için fotoğraf kimliği
+`photo_identity_date_selector` ile bu günü liste günüyle eşleştirir; haber sonradan
+başka bir günde güncellenirse eşleşme bozulur ve fotoğraf kullanılmaz (güvenli
+taraf). Bu gün yayım tarihi olarak hiçbir yere yazılmaz. 24 Aralık örneğinde ilk
+gövde fotoğrafı 2,2 MB PNG idi; 2 MB okuma sınırı değiştirilmedi, bu yüzden bazı SDÜ
+haberleri sınırı aşan dosya nedeniyle fotoğrafsız kalabilir ve fotoğrafsız paylaşım
+kuralı gereği yayımlanmaz.
+
+**İl MEB.** Haber fotoğrafları kendi sunucusundaki `meb_iys_dosyalar/` JPEG
+dosyalarıdır; robots izinlidir, istisna gerekmez. Mevcut kural geçerlidir: haberin
+kendi fotoğrafı için ayrı kredi satırı yazılmaz, kaynak `Kaynak:` satırındadır.
+
+Fotoğrafsız paylaşım yasağı, kapalı yapay zekâ görseli ve kapalı
+`ILLUSTRATIONS_ENABLED` ayarı değişmedi.
+
 ## 30 Ekim: konusu sınıflandırılmamış güncel haberin kendi fotoğrafı
 
 Kullanıcı kararı: haberin kendi gerçek görseli varsa o kullanılır; yoksa habere

@@ -122,6 +122,38 @@ def safe_url(url: str, allowed_hosts: set[str]) -> str:
     return parts._replace(fragment="").geturl()
 
 
+# Owner statement, 24 Dec 2026: Isparta İl Özel İdaresi permitted the use of its
+# own news photographs, on condition that the source is named. Its robots.txt
+# disallows /kurumlar, where those photographs live. Only image reads, only this
+# source, only its own news-photo folder, without a query, and only while its
+# registry entry records that permission with the credit to print. Pages and
+# every other host or path keep obeying robots.txt.
+ROBOTS_PHOTO_PERMISSIONS = {
+    'ispartaozelidare': ('www.ispartaozelidare.gov.tr',
+                         re.compile(r'/kurumlar/ispartaozelidare\.gov\.tr/Haber_icerikleri/[A-Za-z0-9_./-]+\.(?:jpe?g|png|webp)', re.I)),
+}
+PERMISSION_FIELDS = ('granted_by', 'recorded_on', 'scope', 'condition', 'credit')
+
+
+def photo_permission(source: dict) -> dict | None:
+    """The recorded owner permission of a reviewed source, or None."""
+    rule = ROBOTS_PHOTO_PERMISSIONS.get(source.get('id'))
+    value = source.get('photo_permission')
+    if (not rule or not source.get('enabled') or urlsplit(source.get('url', '')).hostname != rule[0]
+            or not isinstance(value, dict) or set(value) != set(PERMISSION_FIELDS)
+            or not all(isinstance(value[k], str) and value[k].strip() for k in PERMISSION_FIELDS)):
+        return None
+    return value
+
+
+def photo_permitted(url: str, source_ids) -> bool:
+    parts = urlsplit(url)
+    return any(parts.hostname == ROBOTS_PHOTO_PERMISSIONS[sid][0] and not parts.query and not parts.fragment
+               and not any(part in ('.', '..') for part in parts.path.split('/'))
+               and ROBOTS_PHOTO_PERMISSIONS[sid][1].fullmatch(parts.path)
+               for sid in source_ids)
+
+
 class Fetcher:
     def __init__(self, sources: list[dict], session=None):
         web_sources = [s for s in sources if s.get('kind')!='instagram_api']
@@ -133,6 +165,7 @@ class Fetcher:
         # file"; a refused page or any other host stays refused.
         self.unlisted_robots_hosts = {urlsplit(s["url"]).hostname for s in web_sources
                                      if s.get("enabled") and s.get("robots_absent_as_403") is True}
+        self.photo_permissions = {s['id'] for s in web_sources if photo_permission(s)}
         self.session = session or requests.Session()
         self.robots: dict[str, RobotFileParser] = {}
         self.last_request: dict[str, float] = {}
@@ -215,7 +248,7 @@ class Fetcher:
             robot.parse(body.splitlines())
             self.robots[host] = robot
         robot = self.robots[host]
-        if not robot.can_fetch(AGENT, url):
+        if not robot.can_fetch(AGENT, url) and not (binary and photo_permitted(url, self.photo_permissions)):
             raise ValueError("robots.txt disallows this path")
         delay = robot.crawl_delay(AGENT) or robot.crawl_delay("*") or 1
         if delay > 60:

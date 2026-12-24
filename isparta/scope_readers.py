@@ -9,6 +9,7 @@ from __future__ import annotations
 from datetime import timedelta
 import json
 import re
+import xml.etree.ElementTree as ET
 from urllib.parse import urlsplit
 
 from bs4 import BeautifulSoup
@@ -23,15 +24,53 @@ def html_text(value):
     return text(BeautifulSoup(str(value or ''), 'html.parser'))
 
 
+def rss_entries(body, source, limit):
+    """A reviewed RSS 2.0 listing: title and link of each item, nothing more.
+
+    24 Dec 2026 (Isparta İl MEB): the feed's pubDate is the page's update time,
+    not its publication time, so it never becomes a date here. The article page
+    must print its own publication date.
+    """
+    try:
+        root = ET.fromstring(body.strip())
+    except ET.ParseError:
+        raise ValueError('reviewed_feed_unreadable') from None
+    rows, seen = [], set()
+    for node in root.findall('./channel/item'):
+        if source.get('listing_rss_category') and (node.findtext('category') or '').strip() != source['listing_rss_category']:
+            continue
+        url = public_link((node.findtext('link') or '').strip(), source['url'], same_host=True)
+        label = text(node.findtext('title') or '')
+        if not url or not label or url in seen or not re.fullmatch(source['detail_path'], urlsplit(url).path):
+            continue
+        seen.add(url)
+        rows.append({'url': url, 'title': label, 'archive_date': None, 'archive_date_conflict': False})
+    return rows[:limit]
+
+
 def listing_entries(html, source, at, limit):
-    """Dates are bound to the very same anchor as the reviewed title/URL."""
+    """Dates are bound to the very same anchor as the reviewed title/URL.
+
+    A reviewed `listing_card_selector` widens that binding to the one card
+    holding the anchor (24 Dec 2026, SDÜ news archive: the date sits in a
+    sibling cell). A card with links to two different articles gives no entry.
+    """
+    if source.get('listing_format') == 'rss':
+        return rss_entries(html, source, limit)
     soup = BeautifulSoup(html, 'html.parser')
     entries = {}
+    cards = {id(node) for node in soup.select(source['listing_card_selector'])} if source.get('listing_card_selector') else None
     for a in soup.select(source['link_selector']):
         url = public_link(a.get('href'), source['url'], same_host=True)
         if not url or not re.fullmatch(source['detail_path'], urlsplit(url).path):
             continue
-        title_node = a.select_one(source['listing_title_selector']) if source.get('listing_title_selector') else a
+        scope = a
+        if cards is not None:
+            scope = next((parent for parent in a.parents if id(parent) in cards), None)
+            if scope is None or {public_link(link.get('href'), source['url'], same_host=True)
+                                 for link in scope.select('a[href]')} != {url}:
+                continue
+        title_node = scope.select_one(source['listing_title_selector']) if source.get('listing_title_selector') else a
         label = text(title_node)
         if source.get('listing_title_before_break'):
             parts=[]
@@ -41,7 +80,7 @@ def listing_entries(html, source, at, limit):
             label=html_text(''.join(parts))
         dates = []
         if source.get('listing_date_selector'):
-            dates = [dotted(text(n)) for n in a.select(source['listing_date_selector'])]
+            dates = [dotted(text(n)) for n in scope.select(source['listing_date_selector'])]
         date = dates[0] if dates and all(d == dates[0] and d is not None for d in dates) else None
         entry = {'url':url, 'title':label, 'archive_date':date.isoformat() if date else None,
                  'archive_date_conflict':bool(dates and (date is None))}
@@ -81,7 +120,8 @@ def _publication(soup, source):
             values.append(timestamp(raw+'T00:00:00') if raw and re.fullmatch(r'20\d{2}-\d{2}-\d{2}', raw) else None)
             continue
         if source.get('date_format') == 'labelled':
-            match = re.fullmatch(r'Yayın Tarihi:\s*(\d{1,2}[./]\d{1,2}[./]20\d{2}(?: \d{1,2}:\d{2})?)', raw)
+            # "Yayın Tarihi: …" (SDÜ SKS) or "Yayın : …" (İl MEB, 24 Dec 2026).
+            match = re.fullmatch(r'Yayın(?: Tarihi)?\s*:\s*(\d{1,2}[./]\d{1,2}[./]20\d{2}(?: \d{1,2}:\d{2})?)', raw)
             if match:
                 values.append(dotted(match[1].replace('/','.')))
         else:
@@ -95,6 +135,12 @@ def archive_article(html, url, source, entry):
     content = soup.select_one(source['body_selector'])
     if heading is None or content is None:
         raise ValueError('reviewed_official_article_structure_missing')
+    explicit = _publication(soup, source)
+    if source.get('body_exclude_selector'):
+        # Reviewed page furniture inside the body (İl MEB: view count and the
+        # update/publication stamps under the hero) is not article text.
+        for node in content.select(source['body_exclude_selector']):
+            node.decompose()
     paragraphs = [text(p) for p in content.select('p') if len(text(p)) > 25]
     description = ' '.join(paragraphs)
     if not description and source.get('body_text_fallback'):
@@ -104,7 +150,6 @@ def archive_article(html, url, source, entry):
     item = base_item(source, heading, description, kind='news', key=canonical(url), url=url)
     if norm(entry['title']) != norm(item['title']):
         item['parser_holds'].append('archive_title_does_not_match_article')
-    explicit = _publication(soup, source)
     archive = timestamp(entry.get('archive_date'))
     if entry.get('archive_date_conflict') or (explicit and archive and explicit.date() != archive.date()):
         item['parser_holds'].append('archive_and_article_dates_conflict')
@@ -119,6 +164,12 @@ def archive_article(html, url, source, entry):
         item['parser_holds'].append('source_body_missing')
     if source.get('jurisdiction') == 'Isparta':
         item['official_jurisdiction'] = 'Isparta'
+        # 24 Dec 2026: a reviewed Isparta institution naming itself (SDÜ,
+        # "İl Millî Eğitim Müdürlüğümüz") reports its own local activity even
+        # where the city's name is not repeated. research.official_locality
+        # still withholds a report that names another city.
+        if source.get('locality_pattern') and re.search(source['locality_pattern'], norm(item['title'] + ' ' + description)):
+            item['institution_locality'] = True
     return item
 
 

@@ -69,6 +69,10 @@ def official_article(html, url, source, entry):
 
 
 def official_locality(item, combined):
+    from .readers import OUTSIDE
+    if (item.get('institution_locality') is True and item.get('official_jurisdiction') == 'Isparta'
+            and not re.search(OUTSIDE, combined)):
+        return True
     district = norm(item.get('official_district', ''))
     reviewed = {norm(x) for x in DISTRICTS} | {'aksu', norm('Gönen')}
     if (item.get('official_jurisdiction') != 'Isparta'
