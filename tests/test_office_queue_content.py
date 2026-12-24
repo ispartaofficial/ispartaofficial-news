@@ -1,5 +1,6 @@
 """The seven office posts the owner approved on 8 Dec 2026 ("Hepsini onaylıyorum"), and
-the single post the owner sent in chat on 24 Dec 2026 to be shared right away."""
+the owner's 24 Dec 2026 post (ofis-25 went out as a bare photo, the owner deleted it
+and asked for the usual news card; ofis-26 is that card, the first slot the daily limit allows)."""
 from datetime import datetime
 
 from PIL import Image
@@ -11,7 +12,7 @@ from news_engine.store import Store
 
 SLOT = datetime(2026, 12, 11, 12, 30, tzinfo=TZ)
 FIRST_SEVEN = ['ofis-20', 'ofis-14', 'ofis-15', 'ofis-16', 'ofis-17', 'ofis-18', 'ofis-19']
-OWNER_24_DEC = 'ofis-25'
+OWNER_24_DEC = 'ofis-26'
 
 
 def test_reviewed_queue_is_complete_valid_and_owner_approved():
@@ -20,7 +21,7 @@ def test_reviewed_queue_is_complete_valid_and_owner_approved():
     assert planned == {'ofis-20': ('2026-12-11T12:30', 'carousel', 7), 'ofis-14': ('2026-12-12T12:30', 'carousel', 7),
                        'ofis-15': ('2026-12-13T12:30', 'carousel', 7), 'ofis-16': ('2026-12-14T12:30', 'carousel', 7),
                        'ofis-17': ('2026-12-15T12:30', 'single', 1), 'ofis-18': ('2026-12-16T12:30', 'single', 1),
-                       'ofis-19': ('2026-12-17T12:30', 'single', 1), OWNER_24_DEC: ('2026-12-24T17:00', 'single', 1)}
+                       'ofis-19': ('2026-12-17T12:30', 'single', 1), OWNER_24_DEC: ('2026-12-25T09:00', 'single', 1)}
     assert [e['id'] for e in entries] == FIRST_SEVEN + [OWNER_24_DEC]
     for entry in entries:
         assert entry['reason'] is None, entry['id']
@@ -30,9 +31,9 @@ def test_reviewed_queue_is_complete_valid_and_owner_approved():
             sizes = {(1080, 1350)}
         else:
             assert entry['meta']['approval'] == {
-                'by': 'Sahip', 'words': 'Bunu hemen gönderi olarak görseli de paylaş. Kaynak belirtmene gerek yok',
+                'by': 'Sahip', 'words': 'Sildim ben, her zaman nasıl paylaşıyorsan o şekilde kartlı paylaş',
                 'date': '2026-12-24'}
-            sizes = {(1080, 1080)}
+            sizes = {(1080, 1350)}
         for path in entry['slides']:
             with Image.open(path) as slide:
                 assert slide.size in sizes
