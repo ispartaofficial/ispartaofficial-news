@@ -34,13 +34,36 @@ PRESS = ('bomba32', 'demokrat32', 'uyan32', 'haber32', 'kanal32', 'ajans32', 'da
          'haberler-isparta', 'sondakika-isparta', 'dha-isparta')
 
 
+PHOTO_PERMISSION_FIELDS = ('granted_by', 'recorded_on', 'scope', 'condition', 'owner_statement', 'credits')
+
+
+def photo_credits(config):
+    """The owner's common photo permission: a credit for every reviewed source."""
+    # A source the record does not name is credited under its registry name:
+    # no photograph of any source appears without a credit line.
+    from .research import reviewed_sources
+    record = config.get('photo_permission_all', {})
+    if record and (not isinstance(record, dict) or set(record) != set(PHOTO_PERMISSION_FIELDS)
+            or not all(isinstance(record[k], str) and record[k].strip() for k in PHOTO_PERMISSION_FIELDS[:-1])
+            or not isinstance(record['credits'], dict)
+            or not all(isinstance(v, str) and 2 <= len(v.strip()) <= 80 and '\n' not in v for v in record['credits'].values())):
+        raise ValueError('Reviewed photo permission record required')
+    named = record.get('credits', {}) if record else {}
+    return {s['id']: named.get(s['id']) or s['name'] for s in reviewed_sources(config)}
+
+
 def sources_for_engine(config):
     """Reviewed registry only; campus feed origins don't grant arbitrary trust."""
     from .research import reviewed_sources
+    # 24 Dec 2026, owner: "Tüm kaynaklardan fotoğraf iznimiz var" / "Tüm
+    # mevcut kaynaklar bugün ki ler dahil". One recorded permission names the
+    # credit line every source's photograph must carry (news_engine.source_photos).
+    credits = photo_credits(config)
     result = []
     for source in reviewed_sources(config):
         from .source_images import profile as photo_profile
-        result.append({**source, **photo_profile(source), 'enabled': True, 'trusted': True, 'access': 'robots',
+        result.append({**source, **photo_profile(source), 'photo_credit': credits[source['id']],
+                       'enabled': True, 'trusted': True, 'access': 'robots',
                        'kind': 'html', 'article_selector': source.get('body_selector', 'article'),
                        'reviewed_local_scope': source['id'] not in PRESS})
     return result
