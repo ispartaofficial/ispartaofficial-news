@@ -286,11 +286,16 @@ def test_a_permitted_photograph_always_carries_its_credit(store, tmp_path, monke
         photo_credit_caption(caption, photos.credit(post))
 
 
-def test_ordinary_own_photographs_get_no_extra_credit_line(store, tmp_path, monkeypatch):
-    # Same page served from a host whose robots allows it: no permission, no credit.
+def test_ordinary_own_photographs_carry_the_common_credit_line(store, tmp_path, monkeypatch):
+    # 24 Dec 2026 ("Tüm kaynaklardan fotoğraf iznimiz var"): without its own
+    # robots permission a source's photograph still carries its credit.
     source = {k: v for k, v in ENGINE['ispartaozelidare'].items() if k != 'photo_permission'}
     photos, post = bound_post(store, tmp_path, monkeypatch, source)
-    assert photos.required_credit(post) is None and photos.credit(post) is None
+    assert photos.required_credit(post) == photos.credit(post) == 'Isparta İl Özel İdaresi'
+    unnamed = {k: v for k, v in source.items() if k != 'photo_credit'}
+    store.db.execute('DELETE FROM source_photos')
+    photos, post = bound_post(store, tmp_path, monkeypatch, unnamed)
+    assert photos.required_credit(post) is None
 
 
 # --- Isparta İl MEB ------------------------------------------------------------

@@ -416,6 +416,11 @@ class SourcePhotos:
                 permission=photo_permission(self.sources.get(origin) or {})
                 if permission and photo_permitted(payload.get('image_url',''),{origin}):
                     return permission['credit']
+                # 24 Dec 2026, owner: "Tüm kaynaklardan fotoğraf iznimiz var".
+                # Every reviewed source's photograph carries that source's credit.
+                credit=(self.sources.get(origin) or {}).get('photo_credit')
+                if isinstance(credit,str) and credit.strip():
+                    return credit
         return None
 
     def article_image(self,item):

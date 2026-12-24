@@ -56,6 +56,12 @@ IMAGE_ORIGINS.update({
     'sondakika-isparta': ('www.sondakika.com', 'foto.sondakika.com',
                           r'/(?:crop/\d{2,4}x\d{1,4}/(?:webp/)?)?haber/20\d{2}/\d{2}/\d{2}/[a-z0-9-]+-\d{7,}(?:(?:_\d+)?_sd|_o)\.jpg'),
 })
+# 24 Dec 2026 ("Tüm mevcut kaynaklar bugün ki ler dahil"): Kanal32's article
+# photographs live under its own tenant folder (13754) on its platform's image
+# host, whose robots.txt allows every path. Its logos (cdn.haberyazilimiai.com
+# /uploads/13754/logo/) and other tenants stay out.
+IMAGE_ORIGINS['kanal32'] = ('www.kanal32.com.tr', 'cdn.webaksiyon.com',
+                            r'/uploads/13754/20\d{2}/\d{2}/\d{2}/[a-z0-9-]+\.(?:jpe?g|png|webp)')
 # Their page hosts serve only interface files (Sondakika.com's video-play icons
 # sat inside the article on 24 Dec); news photographs come from the image host.
 IMAGE_HOST_ONLY = frozenset(('dha-isparta', 'haberler-isparta', 'sondakika-isparta'))

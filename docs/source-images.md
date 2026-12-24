@@ -197,3 +197,11 @@ Boşaltılan kartın onaylı JPEG özeti kayıtta kaldığından aynı fotoğraf
 habere yine bağlanamaz. Fotoğrafı boşaltılmış eski kart panelde fotoğrafsız
 yeniden çizilmez; hiç paylaşılmamış bir görüntü göstermek yerine panelden düşer.
 Instagram'daki gönderiye dokunulmaz.
+## Tüm kaynaklarda fotoğraf izni (24 Aralık 2026)
+
+Sahip'in sözleri: "Diğerlerinden de izin aldım", "Tüm kaynaklardan fotoğraf iznimiz var", "Tüm mevcut kaynaklar bugün ki ler dahil".
+
+- `config/research-sources.json` içindeki tek `photo_permission_all` kaydı izni (Sahip, 2026-12-24) ve her kaynağın kredi adını (`credits`) tutar. Kayıtta adı olmayan bir kaynak kayıt adıyla anılır; hiçbir kaynağın fotoğrafı kredisiz çıkmaz.
+- Bir kaynağın fotoğrafı (kendi haberinden ya da aynı haberin başka kaynaktaki raporundan) kullanılan kartın açıklamasında "Fotoğraf: <kaynak>" satırı zorunludur; eklenemezse kart `photo_credit_missing` ile bekler. Satır kayıtlı fotoğraftan yazılır; yayıncı (görsel çalışma zamanı olmadan) da aynı satırı basar.
+- Fotoğraf yine yalnız o kaynağın kendi sayfasından ve incelenmiş görsel sunucusundan gelir. Yeni açılan: Kanal32 (`cdn.webaksiyon.com/uploads/13754/…`; logolar ve başka kiracılar kapalı).
+- robots.txt ve 403 engelleri aşılmaz; robots istisnası yalnız İl Özel İdaresi'nin kendi iznidir (`ROBOTS_OVERRIDE`). Boyut, kimlik eşleşmesi, CLIP/OCR, ilçe ve aynı-haber kuralları değişmedi; filigran/logo silinmez; yapay zekâ sahneleri kapalı kalır.
