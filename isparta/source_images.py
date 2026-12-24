@@ -6,7 +6,7 @@ identity. These adapters re-read the same fields used by normal research.
 from bs4 import BeautifulSoup
 
 from .district_readers import official_article
-from .readers import article, isubu, sdu, text
+from .readers import article, dotted, isubu, sdu, text
 from .scope_readers import archive_article, listed_sessions, ticket_sessions
 
 VERSION = 'isparta-source-images-v1'
@@ -45,9 +45,18 @@ def page_rows(html, url, source):
     Isparta Belediyesi prints none, and its robots.txt (like the district
     governorates') disallows /kurumlar, where its photos live, anyway.
     """
-    heading = BeautifulSoup(html, 'html.parser').select_one(source['title_selector'])
+    soup = BeautifulSoup(html, 'html.parser')
+    heading = soup.select_one(source['title_selector'])
     entry = {'url': url, 'title': text(heading) if heading else '', 'archive_date': None,
              'archive_date_conflict': False, 'feed_kind': 'news'}
+    if source.get('photo_identity_date_selector'):
+        # 24 Dec 2026, SDÜ news: the page prints only its last update day, the
+        # listing its publication day. The update day may stand in for the
+        # listing only to match the photograph, never as a publication date:
+        # an article edited on a later day no longer matches and keeps no photo.
+        days = [dotted(text(node)) for node in soup.select(source['photo_identity_date_selector'])]
+        if len(days) == 1 and days[0]:
+            entry['archive_date'] = days[0].isoformat()
     return [PAGE_READERS[source['reader']](html, url, source, entry)]
 
 

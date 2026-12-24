@@ -25,6 +25,42 @@ Aksu ve Gönen başka illerde de bulunduğundan resmî alan adı ile makalenin/l
 
 Üniversite arşivinde özgün yayım tarihi ve açıkça etiketlenmiş etkinlik günü/saat/mekân ayrı okunur. Tarih yılı veya saat aralığı belirsizse başlangıç uydurulmaz. Üniversite dışı şehirdeki programlar yerel etkinlik sayılmaz. Ücretsiz servis, etkinliğin ücretsiz olduğu anlamına gelmez. Afişteki yazı okunmadıysa okunmuş gibi kabul edilmez.
 
+## 24 Aralık 2026: SDÜ haberleri, İl Özel İdaresi ve İl Millî Eğitim Müdürlüğü
+
+Sahip'in ofis sohbetindeki sözü (24 Aralık 2026): "Sdü ve aç Seferihisar adayı için,
+Isparta için il özel idareden izin aldım görsellere kullanabilirsin kaynak belirterek.
+İl milli eğitim müdürlüğüne de izin aldım orayı da ekleyebilirsin."
+
+Üç kaynak eklendi; etkin okuyucu sayısı 36'dan 39'a çıktı (`isparta/research.py` üst
+sınırı 40). Üçü de mevcut `archive_article` okuyucusuyla, yalnız ayar ve küçük,
+testli seçeneklerle okunur (`tests/test_institution_sources.py`):
+
+- `sdu-haber` (`w3.sdu.edu.tr/haber-arsivi`): robots haber sayfalarına izin verir.
+  Tarih liste kartının ayrı hücresindedir; yeni `listing_card_selector` seçeneği
+  başlık/tarih bağını tek karta genişletir, iki farklı habere bağlantı içeren kart
+  hiç kayıt vermez. Ayrıntı sayfasında yalnız "Güncelleme Tarihi" vardır; yayım
+  tarihi olarak hiç kullanılmaz, yayım tarihi liste kartından gelir.
+- `ispartaozelidare` (`www.ispartaozelidare.gov.tr/haberler`): Isparta Belediyesi ve
+  Valilik ile aynı portal yapısı; tarih ayrıntı sayfasında da yazar. Fotoğraf izni
+  için bkz. [kaynak görselleri](source-images.md).
+- `isparta-meb` (`isparta.meb.gov.tr`, `rss_duyurular.xml`): yeni `listing_format: rss`
+  seçeneği RSS öğelerinin yalnız başlık ve bağlantısını okur; yalnız haber kategorisi
+  (`1`) alınır, atama/norm listesi gibi duyurular (`2`) alınmaz. Akıştaki `pubDate`
+  sayfanın güncelleme saatidir, tarih sayılmaz; yayım tarihi ayrıntı sayfasındaki
+  "Yayın :" damgasından okunur. robots.txt genel (`*`) kural koymaz; ClaudeBot,
+  GPTBot gibi yapay zekâ botlarını adıyla yasaklar. Fabrika kendi dürüst kullanıcı
+  aracısıyla (`IspartaOfficial/0.1`) ve robots.txt'ye uyarak okur; başka bir bot
+  taklit edilmez, kullanıcı aracısı gizlenmez. Sahip kurumdan izin aldığını beyan
+  etti; beyan kaynak tanımında `access_permission` olarak kayıtlıdır.
+
+Yerellik: SDÜ ve MEB haberleri çoğu zaman şehir adını tekrar etmez. Kaynak
+tanımındaki `locality_pattern` kurumun kendini andığı ifadeyi (SDÜ: "Süleyman Demirel
+Üniversitesi", "SDÜ", "Üniversitemiz"; MEB: "İl Millî Eğitim Müdürlüğü/Müdürü") yerellik
+kanıtı sayar. Başka bir şehir adı geçen haber yine `Isparta_locality_unconfirmed` ile
+bekler. Etkinlik/duyuru geçerliliği, hassas içerik ve çocuk haberi kuralları aynen
+uygulanır. Bulut (GitHub Actions) erişimi bu üç kaynak için ilk zamanlanmış
+araştırmada ayrıca izlenecek; yerel denetim bulut erişimi kanıtı değildir.
+
 ## Ayrı topluluk keşfi
 
 ISUBÜ'nün resmî öğrenci toplulukları dizini düzenli araştırmaya eklenmiştir. Dizinin incelenen örneğinde 74 topluluk vardır. Yalnız topluluk adları ve resmî dizin adresi raporlanır; öğrenci başkanı/danışman kişi adları dışa aktarılmaz. Bu kayıtlar etkinlik veya haber değildir ve içerik havuzuna eklenmez. Topluluk sayısı zamanla değişebilir.

@@ -394,10 +394,24 @@ class SourcePhotos:
         return None
 
     def credit(self,post):
-        """The publisher to name when this card's photograph came from another source."""
+        """The publisher to name when this card's photograph came from another source,
+        or the credit a source's recorded photo permission requires (24 Dec 2026)."""
         for photo in post.get('source_photo_keys',{}).values():
             for row in self.store.rows('SELECT payload FROM source_photos WHERE id=?',(photo,)):
-                return json.loads(row['payload']).get('photo_source_name')
+                payload=json.loads(row['payload'])
+                return self.required_credit(post) or payload.get('photo_source_name')
+        return None
+
+    def required_credit(self,post):
+        """The credit line a permitted photograph may never appear without."""
+        from .collect import photo_permission,photo_permitted
+        for photo in post.get('source_photo_keys',{}).values():
+            for row in self.store.rows('SELECT payload FROM source_photos WHERE id=?',(photo,)):
+                payload=json.loads(row['payload'])
+                origin=payload.get('photo_source_id') or payload.get('source_id')
+                permission=photo_permission(self.sources.get(origin) or {})
+                if permission and photo_permitted(payload.get('image_url',''),{origin}):
+                    return permission['credit']
         return None
 
     def article_image(self,item):

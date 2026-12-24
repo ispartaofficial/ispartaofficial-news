@@ -130,6 +130,15 @@ def _export(store: Store, public_dir: Path, sources: list[dict], at: datetime, d
                 post["caption"] = generated_image_caption(post["caption"], generated)
                 if photos.enabled:
                     post["caption"] = photo_credit_caption(post["caption"], photos.credit(post))
+                    required = photos.required_credit(post)
+                    if required and "\nFotoğraf: " + required not in post["caption"]:
+                        # A permission granted on condition of a credit line
+                        # (24 Dec 2026) never yields a card without that line.
+                        store.withhold(post['id'],'photo_credit_missing',at.isoformat())
+                        with store.db:
+                            store.db.execute("UPDATE posts SET status='blocked_source' WHERE id=? AND status='prepared'",(post['id'],))
+                        post['status']='blocked_source'
+                        continue
                 rows = store.rows("SELECT payload FROM posts WHERE id=? AND status='prepared'", (post["id"],))
                 if rows:
                     payload = json.loads(rows[0]["payload"])
