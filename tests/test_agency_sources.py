@@ -226,6 +226,9 @@ def test_each_publishers_own_photo_path_is_permitted_with_its_credit():
         page = ENGINE[sid]['url']
         assert approved_image_url(sid, page, photo) and photo_permitted(photo, {sid})
         assert photo_permission(ENGINE[sid])['credit'] == credit
+    unnumbered = 'https://foto.sondakika.com/crop/740x0/webp/haber/2026/12/20/imren-alacatispor-seferihisar-da-1-0-kazanara-20544713_sd.jpg'
+    assert approved_image_url('sondakika-isparta', ENGINE['sondakika-isparta']['url'], unnumbered)
+    assert photo_permitted(unnumbered, {'sondakika-isparta'})
 
 
 @pytest.mark.parametrize('sid,url', [

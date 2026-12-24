@@ -140,10 +140,10 @@ ROBOTS_PHOTO_PERMISSIONS = {
     'dha-isparta': ('www.dha.com.tr', re.compile(r'/i/dha/\d{1,3}/\d{1,4}x\d{1,4}/[a-f0-9]{24}\.(?:jpe?g|png|webp)'),
                     'image.dha.com.tr'),
     'haberler-isparta': ('www.haberler.com',
-                         re.compile(r'/(?:crop/\d{2,4}x\d{1,4}/)?haber/20\d{2}/\d{2}/\d{2}/[a-z0-9-]+-\d{7,}(?:_\d+_amp|_o)\.jpg'),
+                         re.compile(r'/(?:crop/\d{2,4}x\d{1,4}/)?haber/20\d{2}/\d{2}/\d{2}/[a-z0-9-]+-\d{7,}(?:(?:_\d+)?_amp|_o)\.jpg'),
                          'foto.haberler.com'),
     'sondakika-isparta': ('www.sondakika.com',
-                          re.compile(r'/(?:crop/\d{2,4}x\d{1,4}/(?:webp/)?)?haber/20\d{2}/\d{2}/\d{2}/[a-z0-9-]+-\d{7,}(?:_\d+_sd|_o)\.jpg'),
+                          re.compile(r'/(?:crop/\d{2,4}x\d{1,4}/(?:webp/)?)?haber/20\d{2}/\d{2}/\d{2}/[a-z0-9-]+-\d{7,}(?:(?:_\d+)?_sd|_o)\.jpg'),
                           'foto.sondakika.com'),
 }
 PERMISSION_FIELDS = ('granted_by', 'recorded_on', 'scope', 'condition', 'credit')
