@@ -237,20 +237,16 @@
       "max_details": 14,
       "event_category": "concert",
       "ticket_platform": "Biletinial",
-      "session_text": true
-    },
-    {
-      "id": "biletinial-isparta-sahne",
-      "name": "Biletinial Isparta tiyatro ve sahne",
-      "url": "https://biletinial.com/tr-tr/tiyatro/isparta",
-      "research_enabled": true,
-      "reader": "listed_sessions",
-      "link_selector": "a[href]",
-      "detail_path": "/tr-tr/tiyatro/(?!isparta$)[a-z0-9-]+",
-      "max_details": 14,
-      "event_category": "theatre",
-      "ticket_platform": "Biletinial",
-      "session_text": true
+      "session_text": true,
+      "members": [
+        {
+          "id": "biletinial-isparta-sahne",
+          "name": "Biletinial Isparta tiyatro ve sahne",
+          "url": "https://biletinial.com/tr-tr/tiyatro/isparta",
+          "detail_path": "/tr-tr/tiyatro/(?!isparta$)[a-z0-9-]+",
+          "event_category": "theatre"
+        }
+      ]
     },
     {
       "id": "etkinlik-isparta",
@@ -834,6 +830,74 @@
         "recorded_on": "2026-12-24",
         "scope": "Haber metni ve kendi haber fotoğrafları; fabrikanın kendi kullanıcı aracısıyla (IspartaOfficial/0.1), robots.txt kurallarına uyarak",
         "condition": "Kaynak belirtilerek kullanılır"
+      }
+    },
+    {
+      "id": "haberler-isparta",
+      "name": "Haberler.com",
+      "url": "https://www.haberler.com/isparta/",
+      "research_enabled": true,
+      "reader": "article",
+      "link_selector": "a[href*=\"-haberi/\"]",
+      "detail_path": "/[a-z0-9-]+/[a-z0-9-]+-\\d{7,}-haberi/",
+      "title_selector": "h1",
+      "body_selector": "#icerikAlani",
+      "date_selector": "meta[property=\"article:published_time\"]",
+      "agency_byline_selector": "meta[name=articleAuthor]",
+      "max_details": 8,
+      "note": "Sahip 24.12.2026: ajans (DHA, İHA, AA) haberlerini ajans adıyla yeniden yayımlayan siteler. Yalnız ajans imzalı haberler alınır; robots.txt okumaya izin veriyor. Fotoğraf izni Sahip'in sözüyle: \"Diğerlerinden de izin aldım\", \"Tüm kaynaklardan fotoğraf iznimiz var\".",
+      "members": [
+        {
+          "id": "sondakika-isparta",
+          "name": "Sondakika.com",
+          "url": "https://www.sondakika.com/isparta/",
+          "link_selector": "a[href*=\"/haber-\"]",
+          "detail_path": "/[a-z0-9-]+/haber-[a-z0-9-]+-\\d{7,}/",
+          "title_selector": "h1.haber_baslik",
+          "body_selector": ".haber_metni",
+          "max_details": 6,
+          "photo_permission": {
+            "granted_by": "Sahip; izni kaynaktan aldığını sohbette beyan etti",
+            "recorded_on": "2026-12-24",
+            "scope": "Okuma ve fotoğraf: yalnız bu kaynağın kendi haber sayfasındaki fotoğraflar, kendi görsel sunucusundan (foto.sondakika.com/haber/…); robots.txt kurallarına uyarak",
+            "condition": "Kaynak belirtilerek kullanılır; kart açıklamasında kredi satırı zorunlu",
+            "credit": "Sondakika.com"
+          }
+        }
+      ],
+      "photo_permission": {
+        "granted_by": "Sahip; izni kaynaktan aldığını sohbette beyan etti",
+        "recorded_on": "2026-12-24",
+        "scope": "Okuma ve fotoğraf: yalnız bu kaynağın kendi haber sayfasındaki fotoğraflar, kendi görsel sunucusundan (foto.haberler.com/haber/…); robots.txt kurallarına uyarak",
+        "condition": "Kaynak belirtilerek kullanılır; kart açıklamasında kredi satırı zorunlu",
+        "credit": "Haberler.com"
+      }
+    },
+    {
+      "id": "dha-isparta",
+      "name": "DHA",
+      "url": "https://www.dha.com.tr/isparta-haber/",
+      "research_enabled": true,
+      "reader": "archive_article",
+      "link_selector": "a[href*=\"/yerel-haberler/isparta/\"]",
+      "detail_path": "/yerel-haberler/isparta/(?:[a-z0-9-]+/)?[a-z0-9-]+-\\d{6,}",
+      "title_selector": "h1.nd-article__title",
+      "body_selector": ".nd-article__content",
+      "date_format": "ld_published",
+      "allow_missing_robots": true,
+      "max_details": 6,
+      "access_permission": {
+        "granted_by": "Sahip; DHA'dan izin aldığını sohbette beyan etti",
+        "recorded_on": "2026-12-24",
+        "scope": "Okuma ve fotoğraf: haber metni ve DHA'nın kendi haber fotoğrafları; fabrikanın kendi kullanıcı aracısıyla (IspartaOfficial/0.1)",
+        "owner_statement": "İzin aldım dha dan sorun yok. Isparta ve Seferihisar için takip e al bunları / Evet izin fotoğrafları da kullanmayı kapsıyor"
+      },
+      "photo_permission": {
+        "granted_by": "Sahip; izni kaynaktan aldığını sohbette beyan etti",
+        "recorded_on": "2026-12-24",
+        "scope": "Okuma ve fotoğraf: yalnız bu kaynağın kendi haber sayfasındaki fotoğraflar, kendi görsel sunucusundan (image.dha.com.tr/i/dha/…); robots.txt kurallarına uyarak",
+        "condition": "Kaynak belirtilerek kullanılır; kart açıklamasında kredi satırı zorunlu",
+        "credit": "DHA"
       }
     }
   ],

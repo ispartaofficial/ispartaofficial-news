@@ -29,15 +29,16 @@ PENDING_NEWS_CAP = 6
 
 # Local press covers the whole region, so each article must prove its own
 # Isparta locality; institutional sources are local by reviewed scope.
-PRESS = ('bomba32', 'demokrat32', 'uyan32', 'haber32', 'kanal32', 'ajans32', 'davrazhaber')
+# 24 Dec 2026: a news agency and its re-publishers cover the whole country.
+PRESS = ('bomba32', 'demokrat32', 'uyan32', 'haber32', 'kanal32', 'ajans32', 'davrazhaber',
+         'haberler-isparta', 'sondakika-isparta', 'dha-isparta')
 
 
 def sources_for_engine(config):
     """Reviewed registry only; campus feed origins don't grant arbitrary trust."""
+    from .research import reviewed_sources
     result = []
-    for source in config['sources']:
-        if not source.get('research_enabled'):
-            continue
+    for source in reviewed_sources(config):
         from .source_images import profile as photo_profile
         result.append({**source, **photo_profile(source), 'enabled': True, 'trusted': True, 'access': 'robots',
                        'kind': 'html', 'article_selector': source.get('body_selector', 'article'),

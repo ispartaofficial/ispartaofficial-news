@@ -14,7 +14,7 @@ from .domain import now, parse_date
 from .editor import ai_priority, verify
 from .render import render_post
 from .illustrations import Illustrator, CALENDAR_ITEM_ID
-from .media_caption import generated_image_caption, photo_credit_caption
+from .media_caption import generated_image_caption, missing_required_credit, photo_credit_caption
 from .schedule import prepare
 from .store import Store
 from .timeliness import with_validity
@@ -131,7 +131,7 @@ def _export(store: Store, public_dir: Path, sources: list[dict], at: datetime, d
                 if photos.enabled:
                     post["caption"] = photo_credit_caption(post["caption"], photos.credit(post))
                     required = photos.required_credit(post)
-                    if required and "\nFotoğraf: " + required not in post["caption"]:
+                    if missing_required_credit(post["caption"], required):
                         # A permission granted on condition of a credit line
                         # (24 Dec 2026) never yields a card without that line.
                         store.withhold(post['id'],'photo_credit_missing',at.isoformat())

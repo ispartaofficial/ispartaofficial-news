@@ -103,7 +103,25 @@ def listing_entries(html, source, at, limit):
     return rows[:limit]
 
 
+def ld_published(soup):
+    """datePublished of the page's one schema.org NewsArticle (24 Dec 2026:
+    DHA prints no date meta). Milliseconds are dropped. Never dateModified."""
+    values = []
+    for node in soup.select('script[type="application/ld+json"]'):
+        try:
+            data = json.loads(node.string or '')
+        except ValueError:
+            continue
+        for entry in (data if isinstance(data, list) else data.get('@graph', [data]) if isinstance(data, dict) else []):
+            if isinstance(entry, dict) and entry.get('@type') == 'NewsArticle':
+                raw = str(entry.get('datePublished') or '')
+                values.append(timestamp(re.sub(r'(:\d{2})\.\d{1,6}(?=Z|[+-]\d{2}:\d{2}$)', r'\1', raw)))
+    return values[0] if len(values) == 1 else None
+
+
 def _publication(soup, source):
+    if source.get('date_format') == 'ld_published':
+        return ld_published(soup)
     nodes = soup.select(source.get('date_selector', 'meta[name=datePublished]'))
     values = []
     for node in nodes:

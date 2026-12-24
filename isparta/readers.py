@@ -20,6 +20,9 @@ DISTRICTS = ('eğirdir', 'gelendost', 'keçiborlu', 'senirkent', 'sütçüler',
 OUTSIDE = r'\b(?:antalya|ankara|istanbul|izmir|bursa|balikesir|bilecik|denizli|afyonkarahisar|burdur)\b'
 # Publisher-assigned paid/promotional sections (normalized). A news site's own
 # label is the evidence; promotional wording in the body alone is not.
+# News agencies as re-publishers name them (normalized: İ/ı -> i, casefolded).
+AGENCY_BYLINE = re.compile(r'\b(?:dha|demirören haber ajansi|iha|ihlas haber ajansi|aa|anadolu ajansi'
+                           r'|anka(?: haber ajansi)?)\b')
 ADVERTORIAL_SECTION = re.compile(r'\b(?:reklam|sponsor|tanitim|advertorial|basin b[uü]lteni|ilan)')
 
 
@@ -162,6 +165,16 @@ def article(html, url, source):
     item = base_item(source, text(title), ' '.join(body), kind='news', key=canonical(url), url=url)
     if any(ADVERTORIAL_SECTION.search(norm(label)) for label in source_sections(soup, url)):
         item['parser_holds'].append('advertorial_section')
+    if source.get('agency_byline_selector'):
+        # 24 Dec 2026: a re-publisher (Haberler.com, Sondakika.com) is read for
+        # the agency reports it carries under the agency's name; its own staff
+        # pieces (school-closure and power-cut roundups) are not taken.
+        names = [norm(n.get('content') or n.get_text(' ', strip=True)) for n in soup.select(source['agency_byline_selector'])]
+        agency = [m[0] for name in names if (m := AGENCY_BYLINE.search(name))]
+        if not agency:
+            item['parser_holds'].append('agency_byline_missing')
+        else:
+            item['source_agency'] = agency[0]
     dates =[timestamp(n.get('content')) for n in soup.select(source['date_selector'])]
     published = dates[0] if dates and all(d == dates[0] and d is not None for d in dates) else None
     if source.get('date_format') == 'dotted_date':

@@ -47,6 +47,38 @@ FALLBACK_KEYS = frozenset(('url', 'link_selector', 'listing_title_selector', 'li
 FALLBACK_READERS = frozenset(('article', 'archive_article', 'campus_notice', 'official_portal', 'campus_portal'))
 
 
+# 24 Dec 2026: the registry holds at most 40 records. A record may carry up to
+# three `members`: sources of the same kind (one publisher group, one ticket
+# platform, one university) that are read exactly as before, each under its own
+# id, host and fields. A member repeats only what differs from its record.
+MEMBER_LIMIT = 3
+
+
+def reviewed_sources(config):
+    """Enabled registry records and their members, each a complete source."""
+    records = [s for s in config['sources'] if s.get('research_enabled')]
+    if not records or len(records) > 40:
+        raise ValueError('Reviewed unique source registry required')
+    sources = []
+    for record in records:
+        members = record.get('members') or []
+        if not isinstance(members, list) or len(members) > MEMBER_LIMIT:
+            raise ValueError('Reviewed source members required')
+        parent = {k: v for k, v in record.items() if k != 'members'}
+        sources.append(parent)
+        for member in members:
+            if (not isinstance(member, dict) or not {'id', 'name', 'url'} <= set(member)
+                    or 'members' in member or 'research_enabled' in member
+                    or urlsplit(member['url']).scheme != 'https'):
+                raise ValueError('Reviewed source members required')
+            # Fields that only describe the record's own pages are not inherited.
+            inherited = {k: v for k, v in parent.items() if k not in ('fallback_listings', 'quiet_acknowledged')}
+            sources.append(dict(inherited, **member, member_of=record['id']))
+    if len({s['id'] for s in sources}) != len(sources):
+        raise ValueError('Reviewed unique source registry required')
+    return sources
+
+
 def listing_fallbacks(source):
     rows = source.get('fallback_listings') or []
     if not rows:
@@ -199,9 +231,7 @@ def collect_sources(config_path, *, at=None, fetcher=None, pending=None, backoff
     if at.tzinfo is None:
         raise ValueError('Timezone-aware run timestamp required')
     config = json.loads(Path(config_path).read_text(encoding='utf-8'))
-    sources = [s for s in config['sources'] if s.get('research_enabled')]
-    if not sources or len(sources) > 40 or len({s['id'] for s in sources}) != len(sources):
-        raise ValueError('Reviewed unique source registry required')
+    sources = reviewed_sources(config)
     for source in sources:
         listing_fallbacks(source)
     discovery_sources=[s for s in config.get('discovery_sources',[]) if s.get('research_enabled')]

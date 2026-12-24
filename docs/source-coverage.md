@@ -88,3 +88,22 @@ Bölüm etiketi olmayan satış metinleri `promotional_copy_requires_review` ile
 Kod/yerel test başarısı ile GitHub bulut erişimi farklı kanıtlardır. Kesin güncel kaynak durumu ilgili Actions çalışmasının indirilebilir `research.json` dosyasından alınmalıdır. Özellikle SDÜ SKS yerelde okunabilse de önceki bulut çalışmalarında zaman aşımı vermiştir; sonraki turda gerçek okuma kanıtı olmadan sağlıklı sayılmaz.
 
 Araştırma en fazla 40 içerik kaynağı ve dört ayrı keşif kanalı kabul eder. Her kaynağın ayrıntı sayısı ve toplam iş süresi sınırlıdır. Mevcut GitHub araştırması iki saatlik gündüz/akşam planında çalışır; başlangıç gecikebilir. Yayına hazır veya yayımlanmış kayıt sayısı bu aşamada daima sıfırdır.
+
+## Ajans haberleri (24 Aralık 2026)
+
+Sahip'in sözleri: "İzin aldım dha dan sorun yok. Isparta ve Seferihisar için takip e al bunları", "Evet izin fotoğrafları da kullanmayı kapsıyor", "Diğerlerinden de izin aldım", "Tüm kaynaklardan fotoğraf iznimiz var".
+
+- **DHA** (`dha-isparta`, `https://www.dha.com.tr/isparta-haber/`): DHA'nın Isparta sayfası; Eğirdir gibi ilçe haberleri de bu listede. DHA'nın ilçe etiket sayfaları (`/haberleri/yalvac` aramaya yönlenir, `/haberleri/egirdir` eski ve ulusal haberler) kullanılmaz. Site robots.txt yayımlamıyor (404); izin `access_permission` kaydında. Yayın zamanı sayfanın schema.org `datePublished` alanından okunur, güncelleme zamanı asla.
+- **Haberler.com + Sondakika.com** (`haberler-isparta` kaydı ve `sondakika-isparta` üyesi): iki site DHA, İHA ve AA haberlerini ajans adıyla yayımlar; robots.txt okumaya izin verir. Yalnız `articleAuthor` alanında ajans adı olan haberler alınır (`agency_byline_missing`); sitenin kendi derleme yazıları (okul tatili, kesinti listeleri) alınmaz.
+- İHA'nın kendi sitesi 403 verir ve robots.txt'si yapay zekâ botlarını engeller; Facebook sayfaları robots.txt ile kapalıdır. İkisi de okunmaz; İHA haberleri Haberler.com/Sondakika.com üzerinden ajans adıyla gelir.
+
+**Fotoğraflar.** Her kaynağın yalnız kendi görsel sunucusu ve haber fotoğrafı yolu açıktır: `image.dha.com.tr/i/dha/…`, `foto.haberler.com/haber/…`, `foto.sondakika.com/(crop/…/)haber/…`. Kart açıklamasında "Fotoğraf: DHA", "Fotoğraf: Haberler.com" veya "Fotoğraf: Sondakika.com" satırı zorunludur; eklenemezse kart `photo_credit_missing` ile bekler. Boyut, kimlik eşleşmesi ve görsel inceleme adımları aynen geçerlidir. Bu izinler robots.txt'yi aşmaz (`ROBOTS_OVERRIDE` yalnız İl Özel İdaresi'dir).
+
+**40 kayıt sınırı.** Sınır değişmedi. Bir kayıt en çok üç `members` üyesi taşıyabilir; her üye kendi kimliği, adresi ve alanlarıyla eskisi gibi okunur.
+
+| Kayıt | Üyeler | Not |
+|---|---|---|
+| `biletinial-isparta` (müzik) | `biletinial-isparta-sahne` (tiyatro) | Aynı platform; iki liste de 14 oturuma kadar okunmaya devam eder |
+| `haberler-isparta` | `sondakika-isparta` | Aynı yayıncı grubu, yeni |
+
+**Aynı haber tek gönderi.** Bir ajans haberi farklı başlıklarla birkaç siteden gelebilir. Bir kopyası yayımlandıysa diğerleri `duplicate_story` ile bekler (`same_story.same_report`): fotoğraf eşleştirmesindeki nadir kelime ölçütüne ek olarak bir metnin kelimelerinin en az %75'i ötekinde bulunmalıdır. 24 Aralık durumundaki 930 Isparta ve 392 Seferihisar haberinde bu eşikte farklı olay çifti çıkmadı. Bir yerel sitenin aynı olayı kendi cümleleriyle yeniden yazdığı haber ayrı kalır; bunu farklı olaylardan güvenle ayıran bir eşik bulunamadı (ör. farklı kişilerin Regaip Kandili mesajları).

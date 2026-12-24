@@ -128,11 +128,34 @@ def safe_url(url: str, allowed_hosts: set[str]) -> str:
 # source, only its own news-photo folder, without a query, and only while its
 # registry entry records that permission with the credit to print. Pages and
 # every other host or path keep obeying robots.txt.
+#
+# Owner statements, 24 Dec 2026: "İzin aldım dha dan sorun yok", "Evet izin
+# fotoğrafları da kullanmayı kapsıyor", "Diğerlerinden de izin aldım" and "Tüm
+# kaynaklardan fotoğraf iznimiz var". DHA, Haberler.com and Sondakika.com serve
+# their photographs from their own image hosts (a third element: page host,
+# path, image host); only their article-photo paths, never logos or icons.
 ROBOTS_PHOTO_PERMISSIONS = {
     'ispartaozelidare': ('www.ispartaozelidare.gov.tr',
                          re.compile(r'/kurumlar/ispartaozelidare\.gov\.tr/Haber_icerikleri/[A-Za-z0-9_./-]+\.(?:jpe?g|png|webp)', re.I)),
+    'dha-isparta': ('www.dha.com.tr', re.compile(r'/i/dha/\d{1,3}/\d{1,4}x\d{1,4}/[a-f0-9]{24}\.(?:jpe?g|png|webp)'),
+                    'image.dha.com.tr'),
+    'haberler-isparta': ('www.haberler.com',
+                         re.compile(r'/(?:crop/\d{2,4}x\d{1,4}/)?haber/20\d{2}/\d{2}/\d{2}/[a-z0-9-]+-\d{7,}(?:(?:_\d+)?_amp|_o)\.jpg'),
+                         'foto.haberler.com'),
+    'sondakika-isparta': ('www.sondakika.com',
+                          re.compile(r'/(?:crop/\d{2,4}x\d{1,4}/(?:webp/)?)?haber/20\d{2}/\d{2}/\d{2}/[a-z0-9-]+-\d{7,}(?:(?:_\d+)?_sd|_o)\.jpg'),
+                          'foto.sondakika.com'),
 }
 PERMISSION_FIELDS = ('granted_by', 'recorded_on', 'scope', 'condition', 'credit')
+# Only the İl Özel İdaresi permission covers a folder its robots.txt disallows.
+# The 24 Dec agency permissions name a credit line; their hosts' robots rules
+# are obeyed as before.
+ROBOTS_OVERRIDE = frozenset(('ispartaozelidare',))
+
+
+def permitted_image_host(source_id):
+    rule = ROBOTS_PHOTO_PERMISSIONS[source_id]
+    return rule[2] if len(rule) > 2 else rule[0]
 
 
 def photo_permission(source: dict) -> dict | None:
@@ -148,7 +171,8 @@ def photo_permission(source: dict) -> dict | None:
 
 def photo_permitted(url: str, source_ids) -> bool:
     parts = urlsplit(url)
-    return any(parts.hostname == ROBOTS_PHOTO_PERMISSIONS[sid][0] and not parts.query and not parts.fragment
+    return any(sid in ROBOTS_PHOTO_PERMISSIONS and parts.hostname == permitted_image_host(sid)
+               and not parts.query and not parts.fragment
                and not any(part in ('.', '..') for part in parts.path.split('/'))
                and ROBOTS_PHOTO_PERMISSIONS[sid][1].fullmatch(parts.path)
                for sid in source_ids)
@@ -248,7 +272,7 @@ class Fetcher:
             robot.parse(body.splitlines())
             self.robots[host] = robot
         robot = self.robots[host]
-        if not robot.can_fetch(AGENT, url) and not (binary and photo_permitted(url, self.photo_permissions)):
+        if not robot.can_fetch(AGENT, url) and not (binary and photo_permitted(url, self.photo_permissions & ROBOTS_OVERRIDE)):
             raise ValueError("robots.txt disallows this path")
         delay = robot.crawl_delay(AGENT) or robot.crawl_delay("*") or 1
         if delay > 60:

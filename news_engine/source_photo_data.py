@@ -45,6 +45,20 @@ IMAGE_ORIGINS = {
     'davrazhaber': ('www.davrazhaber.com.tr', 'cdn.haberyazilimiai.com',
                     r'/uploads/1054/images/haber/(?:\d{4}/\d{2}/\d{2}/)?[a-z0-9-]+\.(?:jpe?g|png|webp)'),
 }
+# 24 Dec 2026, owner's photo permission for the agency sources (credit line
+# required, news_engine.collect.ROBOTS_PHOTO_PERMISSIONS): each publisher's own
+# image host and article-photo path only, checked on live pages that day.
+IMAGE_ORIGINS.update({
+    'dha-isparta': ('www.dha.com.tr', 'image.dha.com.tr',
+                    r'/i/dha/\d{1,3}/\d{1,4}x\d{1,4}/[a-f0-9]{24}\.(?:jpe?g|png|webp)'),
+    'haberler-isparta': ('www.haberler.com', 'foto.haberler.com',
+                         r'/(?:crop/\d{2,4}x\d{1,4}/)?haber/20\d{2}/\d{2}/\d{2}/[a-z0-9-]+-\d{7,}(?:(?:_\d+)?_amp|_o)\.jpg'),
+    'sondakika-isparta': ('www.sondakika.com', 'foto.sondakika.com',
+                          r'/(?:crop/\d{2,4}x\d{1,4}/(?:webp/)?)?haber/20\d{2}/\d{2}/\d{2}/[a-z0-9-]+-\d{7,}(?:(?:_\d+)?_sd|_o)\.jpg'),
+})
+# Their page hosts serve only interface files (Sondakika.com's video-play icons
+# sat inside the article on 24 Dec); news photographs come from the image host.
+IMAGE_HOST_ONLY = frozenset(('dha-isparta', 'haberler-isparta', 'sondakika-isparta'))
 # Biletinial names each session's poster on its own image host (12 Nov 2026 check).
 BILETINIAL = ('biletinial-isparta', 'biletinial-isparta-sahne')
 IMAGE_ORIGINS.update({sid: ('biletinial.com', 'b6s54eznn8xq.merlincdn.net',
@@ -56,7 +70,7 @@ def approved_image_url(source_id, source_url, image_url):
     if not public_url(image_url) or len(image_url) > 2048:
         return False
     page, image = urlsplit(source_url), urlsplit(image_url)
-    if image.hostname == page.hostname:
+    if image.hostname == page.hostname and source_id not in IMAGE_HOST_ONLY:
         return True
     origin = IMAGE_ORIGINS.get(source_id)
     return bool(origin and page.hostname == origin[0] and image.hostname == origin[1]
@@ -138,8 +152,11 @@ def delivery_sources(sources):
     # closed. This opt-in does not apply to any other publisher/CDN.
     # Biletinial's poster host (owner decision, 12 Nov 2026) is an object store:
     # it serves every poster publicly and answers 403 for the robots.txt it lacks.
+    # DHA's image host answers robots.txt with a redirect to a missing file
+    # (24 Dec 2026): it publishes no rules, as DHA's own site does not.
     return [{'enabled':True,'url':'https://'+origin[1]+'/',
-             'allow_missing_robots': origin[1]=='cdn.bubilet.com.tr' and reviewed_ticket_source(sources[sid]),
+             'allow_missing_robots': (origin[1]=='cdn.bubilet.com.tr' and reviewed_ticket_source(sources[sid]))
+                                     or (origin[1]=='image.dha.com.tr' and sid=='dha-isparta'),
              'robots_absent_as_403': origin[1]=='b6s54eznn8xq.merlincdn.net' and sid in BILETINIAL}
             for sid,origin in IMAGE_ORIGINS.items() if sid in sources
             and urlsplit(sources[sid]['url']).hostname==origin[0]]
