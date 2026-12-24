@@ -153,7 +153,8 @@ def test_expanded_registry_keeps_discovery_separate_and_all_failures_visible(tmp
     class Offline:
         def get(self,url):raise ValueError('offline')
     report=run(path,at=AT,fetcher=Offline())
-    assert len(report['source_health'])==39 and len(report['discovery_health'])==1
+    # 40 registry records; two of them carry one member each (24 Dec 2026).
+    assert len(report['source_health'])==42 and len(report['discovery_health'])==1
     assert len(report['items'])==0 and len(report['discovered_clubs'])==0
     assert all(s['status']=='failed' for s in report['source_health'])
     assert report['discovery_health'][0]['status']=='failed'

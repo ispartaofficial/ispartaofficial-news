@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from isparta.readers import TZ
-from isparta.research import assess, run
+from isparta.research import assess, reviewed_sources, run
 from isparta.scope_readers import (archive_article, campus_notice, correlate_campus, culture_items,
     culture_year_link, listing_entries, public_transport, ticket_sessions)
 
@@ -204,7 +204,7 @@ def test_registered_sources_allowed_and_unreachable_source_reported_failed(tmp_p
     class Offline:
         def get(self,url):raise ValueError('offline fixture')
     report=run(config,at=AT,fetcher=Offline())
-    assert len(report['source_health'])==len(CONFIG['sources'])
+    assert len(report['source_health'])==len(reviewed_sources(CONFIG))
     assert all(s['status']=='failed' for s in report['source_health'])
 
 

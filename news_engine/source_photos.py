@@ -90,7 +90,11 @@ def candidate_urls(html,final_url,item,source):
     if len(matches)!=1:raise ValueError('Article identity mismatch')
     soup=BeautifulSoup(html,'html.parser')
     canonical_node=soup.select_one('link[rel="canonical"][href]')
-    if canonical_node and canonical(urljoin(final_url,canonical_node['href']))!=canonical(final_url if session_parent else item['url']):
+    # 24 Dec 2026: DHA prints "file:///yerel-haberler/..." as its canonical.
+    # A canonical that is no public web address names no other page; the
+    # identity above (address, headline, date) still binds this article.
+    if (canonical_node and urlsplit(urljoin(final_url,canonical_node['href'])).scheme=='https'
+            and canonical(urljoin(final_url,canonical_node['href']))!=canonical(final_url if session_parent else item['url'])):
         raise ValueError('Article canonical mismatch')
     if source.get('photo_identity_reader') == 'isparta-source-images-v1' and source.get('reader') in ('sdu','isubu',*PROVIDER_ARTWORK):
         # Each calendar reader scopes image_candidate to this exact session,

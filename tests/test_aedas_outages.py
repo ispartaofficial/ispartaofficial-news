@@ -173,7 +173,10 @@ def reader(monkeypatch):
 
 
 def test_only_the_reviewed_source_opts_out_of_a_robots_file():
-    assert [s['id'] for s in CONFIG['sources'] if s.get('allow_missing_robots')] == ['aedas-planli']
+    # 24 Dec 2026: DHA publishes no robots file either; the owner obtained
+    # DHA's permission to read it (registry `access_permission`).
+    assert [s['id'] for s in CONFIG['sources'] if s.get('allow_missing_robots')] == ['aedas-planli', 'dha-isparta']
+    assert next(s for s in CONFIG['sources'] if s['id'] == 'dha-isparta')['access_permission']['recorded_on'] == '2026-12-24'
 
 
 @pytest.mark.parametrize('status', [404, 410])

@@ -244,7 +244,8 @@ def test_the_permission_record_names_its_grant_date_condition_and_credit():
     assert record['recorded_on'] == '2026-12-24'
     assert record['credit'] == 'Isparta İl Özel İdaresi'
     assert 'kaynak belirtilerek' in record['condition'].casefold()
-    assert all('photo_permission' not in s for sid, s in SOURCES.items() if sid != 'ispartaozelidare')
+    # 24 Dec 2026: the agency sources record their own permission and credit.
+    assert {sid for sid, s in SOURCES.items() if 'photo_permission' in s} == {'ispartaozelidare', 'haberler-isparta', 'dha-isparta'}
 
 
 def jpeg():
