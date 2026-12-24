@@ -18,6 +18,8 @@ ARTICLE_SCOPES = {
     'haber32': '.news-section .inner',
     # The lazy hero has srcset only, outside the text-content child article.
     'ajans32': '.article-detail.news-detail',
+    # 24 Dec 2026: the hero sits beside the body in the article's own column.
+    'kanal32': '.grid.grid-cols-12 > div.col-span-12',
 }
 # These publishers supply natural originals as direct body paragraphs; their
 # OpenGraph hero is often a headline collage (30 Oct: Ethem amca, Yiğit).
