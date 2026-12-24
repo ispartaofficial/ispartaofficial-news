@@ -40,10 +40,11 @@ def check(item):
 def test_article_original_date_beats_modified_and_current_header():
     raw = '''<meta name="datePublished" content="2026-03-03T13:36:41+03:00">
     <meta name="dateModified" content="2026-10-21T17:00:00+03:00">
-    <h1>Isparta'da okul ziyareti</h1><div class="detay"><p>Isparta öğrencileri
+    <h1>Isparta'da okul ziyareti</h1><div class="icerik-detay-govde"><p>Isparta öğrencileri
     yerel yönetimleri tanımak için belediyeye ziyarette bulundu.</p></div>
     <div class="header-date">21 Ekim 2026</div>'''
-    item = article(raw, 'https://www.kanal32.com.tr/haber-ornek-6914.html',
+    # 24 Dec 2026: Kanal32's current article address and body container.
+    item = article(raw, 'https://www.kanal32.com.tr/ispartada-okul-ziyareti-6914000',
                    dict(SOURCES['kanal32'],date_selector='meta[name=datePublished]'))
     assert 'news_older_than_48h' in check(item)['holds']
     assert item['published_at'].startswith('2026-03-03')

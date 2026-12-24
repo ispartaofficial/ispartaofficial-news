@@ -41,6 +41,18 @@ RASTER=re.compile(r'\.(?:jpe?g|png|webp)$',re.I)
 PROVIDER_ARTWORK=('ticketing','listed_sessions')
 
 
+# 24 Dec 2026: most of Kanal32's article pictures are screen captures of other
+# pages. Its files named as screenshots don't use the 12 Nov own-picture
+# exception; every other source keeps that exception unchanged.
+SCREENSHOT_SOURCES=frozenset(('kanal32',))
+SCREENSHOT_NAME=re.compile(r'ekran-al[iı]nt[iı]s[iı]|ekran-g[oö]r[uü]nt[uü]s[uü]|screen-?shot',re.I)
+
+
+def screenshot_file(source,url):
+    return ((source or {}).get('id') in SCREENSHOT_SOURCES
+            and bool(SCREENSHOT_NAME.search(unquote(urlsplit(url).path.rsplit('/',1)[-1]))))
+
+
 class NoArticleImage(ValueError):
     """The exact article was read and shows no picture of its own."""
 
@@ -553,6 +565,11 @@ class SourcePhotos:
         # exact article is used all the same (owner's rule, 12 Nov): a headline
         # banner or a portrait is the story's real image, a scene is not.
         for url,image in held:
+            if screenshot_file(source,url):
+                # Owner, 24 Dec 2026 ("Evet, düzelt"): a screen capture is no
+                # exception to the photograph check; it covers a card only after
+                # passing it like any other picture.
+                continue
             try:
                 return self.bind(item,url,image,expected)
             except (ValueError,TypeError,KeyError,OSError):
