@@ -1,4 +1,4 @@
-"""Owner content rules shared with Seferihisar: theatre only as a story, no surveys.
+"""Owner content rules shared with Seferihisar: theatre only as a story, no surveys, no adverts.
 
 2 Dec 2026, after the Seferihisar rules: "Tiyatro, elektrik kesintisi gibi
 aktiviteler sadece Seferihisar için değil, Isparta sayfası için de geçerli."
@@ -9,6 +9,8 @@ aktiviteler sadece Seferihisar için değil, Isparta sayfası için de geçerli.
   and never appears in a feed digest.
 - Surveys (Seferihisar, 1 Dec): "Anketleri ... gönderi olarak paylaşma."
   Surveys are not published.
+- Adverts (both pages, 7 Dec): "Reklam içerikleri olmasın." One firm's own
+  promotion told as news is not published (`promotion.py`).
 - Place: research already admits only Isparta events (a venue in Isparta, a
   ticket listing in the Isparta region) and Isparta news, and AEDAŞ power cuts
   only from their Isparta segments; power cuts already go out as stories only
@@ -29,7 +31,7 @@ THEATRE_TEXT = re.compile(r'\btiyatro\w*|\bmüzikal\w*|\bçocuk oyunu\b|\bsahne 
 THEATRE_VENUE = re.compile(r'\bantik tiyatro\w*|\btiyatro salon\w*|\ba[cç]ik ?hava tiyatro\w*|\bamfi ?tiyatro\w*')
 SURVEY_TEXT = re.compile(r'\banket\w*|\bkamuoyu ara[sş]tirma\w*|\bmemnuniyet ara[sş]tirma\w*')
 
-REASONS = ('theatre_story_only', 'survey_excluded')
+REASONS = ('theatre_story_only', 'survey_excluded', 'firm_promotion')
 # The `formats` of a card that goes out as a story and never as a feed post.
 STORY_ONLY = ('story',)
 
@@ -63,7 +65,8 @@ def reason(item: dict | None) -> str | None:
     """Why an item is not published at all under the owner's rules, or None."""
     if item and survey_like(item):
         return 'survey_excluded'
-    return None
+    from .promotion import reason as promotion_reason
+    return promotion_reason(item)
 
 
 def feed_reason(item: dict | None) -> str | None:
