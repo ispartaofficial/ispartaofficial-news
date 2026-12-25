@@ -123,6 +123,36 @@ sunmuyordu; sonraki tur yayımladı (eczane 17:31). Bu yüzden:
   içindeki sonraki tur yeniden dener. Gün kaçarsa `weather_missing` /
   `pharmacy_missing` uyarısı bir kez açılır.
 
+## Sayfa sessizliği alarmı (26 Aralık 2026)
+
+Sahip, 25 Aralık 2026: gün içinde birkaç saat paylaşım yoksa neden Sahip söylemeden
+araştırılsın. O gün akışa 21.15'e kadar haber çıkmadı; Seferihisar'da ise işler yeşil
+biterken sayfa dört gün sessiz kalmıştı. `feed_watch.py` bu yüzden biten işe değil, `automation-state` dalındaki gerçek teslim
+kaydına bakar. `operations-watch.yml` içinde ayrı adımdır; her tamamlanan araştırma
+turundan sonra ve saatlik zamanlamada GitHub'da çalışır, ofis bilgisayarına bağlı değildir.
+Kaydı yalnız okur; paylaşım yapmaz, araştırma başlatmaz.
+
+| Kod | Ne zaman |
+|---|---|
+| `feed_stuck` | 4 gündüz saatidir akış gönderisi yok ve (vadesi en az 2 gündüz saati önce gelmiş fotoğraflı kart bekliyor veya son 2 saatte en az iki yayın denemesi `operations.FAILURES` koduyla döndü). |
+| `feed_quiet_day` | 13 gündüz saatidir (bir tam gün) akış gönderisi yok, kanıtlı neden yok. |
+
+Gündüz saati 09.00–22.00 arasıdır; gece sessizliği sayılmaz. Story sessizliği bitirmez,
+sonucu belirsiz teslim gönderi sayılmaz. Tutulan kart (`awaiting_content_visual`,
+`duplicate_story` gibi) arıza değildir.
+
+Uyarı, genel işletim issue'sundan ayrı, işaretli tek bir issue'dur ve `ispartaofficial`
+hesabına atanır; genel issue'nun kaynak notları arasında kaybolmasın. Sessizlik sürerse
+günde en çok bir kez, 09.00'dan sonra yinelenir. Yalnız yeni bir akış gönderisi kapatır.
+Durum kaydı okunamazsa issue değişmez, iş kırmızı biter. İçerik başlığı veya sağlayıcı
+metni yazılmaz; yalnız sayı, saat ve sabit kodlar vardır.
+
+Gerçek geçmiş kayıtlarla deneme: 25 Aralık 12.57 ve 16.59 kayıtlarında `feed_stuck`;
+20, 22, 23 ve 24 Aralık akşamüstü ve akşam kayıtlarında uyarı yok.
+Uyarının telefona veya e-postaya ulaşması GitHub hesabının bildirim ayarına bağlıdır.
+
+Testler: `tests/engine/test_feed_watch.py`.
+
 ## Yedek (`state-backup.yml`)
 
 Her gün 03:43 TR'de ve bu dosyalar değiştiğinde çalışır. `automation-state`
