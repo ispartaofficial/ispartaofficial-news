@@ -105,6 +105,48 @@ def test_a_clock_the_visible_page_does_not_show_is_held(extra):
     assert row['parser_holds'] == ['session_clock_unconfirmed']
 
 
+# Rows of https://biletinial.com/tr-tr/tiyatro/olunce-ara as read on 28 Dec 2026.
+CAMPAIGN = 'Aralıksız Aralık Kampanyası - %30 İndirim! 31.12.26 23:59 tarihine kadar geçerlidir.'
+HALL = 'Isparta Belediyesi Kültür Merkezi Gül Salonu'
+
+
+def new_row(day='OCA 27', campaign=CAMPAIGN, place='Isparta Çarşamba 2027', clock='20:30', venue=HALL):
+    return f'<div>{day} {campaign} {place} · {clock} {venue} Organizasyon: CELEBIRITY Başlangıç Fiyatı 1.200 ₺ VIP 1.650 ₺</div>'
+
+
+def new_session(start='2027-01-27T20:30:00+03:00'):
+    return session(start=start, location={'@type': 'Place', 'name': HALL, 'address': {'addressRegion': 'Isparta'}})
+
+
+OTHER = new_row('OCA 26', place='Antalya Salı 2027', venue='Antalya Türkan Şoray Kültür Merkezi')
+
+
+@pytest.mark.parametrize('campaign', ['', CAMPAIGN])
+@pytest.mark.parametrize('start', ['2027-01-27T20:30:00+03:00', '2027-01-27T23:30:00+03:00'])
+def test_the_december_2026_row_confirms_the_session(campaign, start):
+    row = listed_sessions(page(new_session(start), extra=OTHER + new_row(campaign=campaign)), TICKETS, SOURCES['biletinial-isparta'])[0]
+    assert row['start'] == '2027-01-27T20:30:00+03:00' and row['parser_holds'] == []
+
+
+@pytest.mark.parametrize('month,start,weekday', [
+    ('ŞUB', '2027-02-11', 'Perşembe'), ('NİS', '2027-04-14', 'Çarşamba'), ('AĞU', '2027-08-13', 'Cuma'),
+    ('EKİ', '2027-10-05', 'Salı'), ('KAS', '2027-11-07', 'Pazar'), ('ARA', '2027-12-04', 'Cumartesi')])
+def test_short_month_names_follow_turkish_capitals(month, start, weekday):
+    extra = new_row(f'{month} {int(start[-2:])}', place=f'Isparta {weekday} 2027')
+    row = listed_sessions(page(new_session(start + 'T20:30:00+03:00'), extra=extra), TICKETS, SOURCES['biletinial-isparta'])[0]
+    assert row['parser_holds'] == []
+
+
+@pytest.mark.parametrize('extra', [
+    new_row(clock='19:00'), new_row(venue='Başka Salon'), new_row(place='Isparta Çarşamba 2028'),
+    new_row(place='Isparta Perşembe 2027'), new_row('OCA 28'), new_row('ŞUB 27'),
+    # The day of one row and the clock of the next are not one session.
+    new_row(clock='19:00', venue='Başka Salon') + new_row('OCA 28')])
+def test_a_december_2026_row_of_another_session_confirms_nothing(extra):
+    row = listed_sessions(page(new_session(), extra=extra), TICKETS, SOURCES['biletinial-isparta'])[0]
+    assert row['parser_holds'] == ['session_clock_unconfirmed']
+
+
 def test_records_of_another_show_are_not_borrowed():
     with pytest.raises(ValueError, match='ticket_event_schema_required'):
         listed_sessions(page(session(), title='Başka Konser'), TICKETS, SOURCES['biletinial-isparta'])

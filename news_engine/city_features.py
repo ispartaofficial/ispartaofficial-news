@@ -209,6 +209,9 @@ def publish(store, at: datetime, site_url: str, adapter=None, checkpoint=None, b
             return {'status': 'account_mismatch'}
     except (requests.RequestException, RuntimeError, ValueError, TypeError, KeyError):
         return {'status': 'account_mismatch'}
+    from .instagram import QUOTA_FULL, quota_blocks
+    if quota_blocks(api):  # An uncertain claim here would stop every later city feature.
+        return {'status': QUOTA_FULL}
     with store.db:
         changed = store.db.execute("INSERT OR IGNORE INTO city_features(id,format,day,status,claimed_at) "
                                    "VALUES(?,?,?,'publishing',?)", (entry['id'], fmt, day.isoformat(), at.isoformat()))

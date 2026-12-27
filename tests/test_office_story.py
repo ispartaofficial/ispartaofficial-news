@@ -67,6 +67,7 @@ class Response:
 
 class Graph:
     """Pages and the Graph API, mocked at the HTTP session; the real adapter runs."""
+    quota_used = 0
 
     def __init__(self, public, snapshot):
         self.public, self.snapshot = Path(public), snapshot
@@ -85,6 +86,8 @@ class Graph:
                 return Response({'user_id': ACCOUNT, 'username': 'ispartaofficial', 'account_type': 'BUSINESS'})
             if params.get('fields') == 'status_code':
                 return Response({'status_code': 'FINISHED'})
+            if path == f'{ACCOUNT}/content_publishing_limit':
+                return Response({'data': [{'quota_usage': self.quota_used, 'config': {'quota_total': 50}}]})
             raise AssertionError(path)
         self.writes.append((path, dict(data)))
         if path.endswith('/media_publish'):
@@ -394,3 +397,13 @@ def test_state_validation_needs_only_the_standard_library():
             "import news_engine.security, news_engine.office_queue; "
             "news_engine.office_queue.validate_story_row(('ofis-31','2026-12-18','published','2026-12-18T11:20:00+03:00','[\"1\"]','[\"2\"]'))")
     subprocess.run([sys.executable, '-c', code], check=True, cwd=oq.ROOT)
+
+
+def test_a_story_waits_until_every_frame_fits_metas_quota(env, tmp_path, monkeypatch):
+    store, queue = env
+    write_story(queue, 31, frames=3)
+    monkeypatch.setattr(Graph, 'quota_used', 48)
+    result, graph = run(store, queue, SLOT + timedelta(minutes=20), tmp_path)
+    assert result['status'] == 'quota_full' and graph.writes == [] and oq.story_rows(store) == []
+    monkeypatch.setattr(Graph, 'quota_used', 47)
+    assert run(store, queue, SLOT + timedelta(minutes=22), tmp_path)[0]['status'] == 'published'
