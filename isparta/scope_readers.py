@@ -17,6 +17,7 @@ from bs4 import BeautifulSoup
 from .readers import (base_item, canonical, dotted, norm, public_link, text,
                       timestamp, _audience, _fee)
 
+WEEKDAYS = ('Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar')
 MONTHS = ('Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık')
 
 
@@ -495,9 +496,20 @@ def shown_session(page, start, venue):
     Biletinial's structured clock can run three hours ahead: on 31 Oct one session
     read 20:30 in one run and 23:30 in the next. The visible row decides; a record
     that matches no row is held rather than guessed.
+
+    27 Dec 2026: the row became `OCA 27 [campaign text] Isparta Çarşamba 2027 ·
+    20:30 Venue`. Month, day, weekday, year, clock and venue must all belong to
+    one row; the text between them may not contain another session's clock.
     """
+    if not venue:
+        return None
     for clock in (start, start - timedelta(hours=3)):
-        if re.search(rf'\b0?{clock.day} {MONTHS[clock.month - 1]} \S+ · {clock:%H:%M} {re.escape(venue)}', page):
+        month = MONTHS[clock.month - 1]
+        short = month[:3].replace('i', 'İ').replace('ı', 'I').upper()
+        shown = rf'· {clock:%H:%M} {re.escape(venue)}(?!\w)'
+        if (re.search(rf'\b0?{clock.day} {month} \S+ {shown}', page)
+                or re.search(rf'(?<!\S){short} 0?{clock.day} (?:(?!· \d{{2}}:\d{{2}} ).){{1,300}}?'
+                             rf'(?<!\S){WEEKDAYS[clock.weekday()]} {clock.year} {shown}', page)):
             return clock
     return None
 
