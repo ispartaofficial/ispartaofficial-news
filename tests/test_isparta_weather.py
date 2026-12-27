@@ -123,27 +123,100 @@ def test_forecast_contract_rejects_foreign_or_invalid_values(changes):
         validate_forecast(dict(forecast(), **changes))
 
 
-def test_90_minute_freshness_is_independent_of_source_period_and_day():
+def test_freshness_is_the_same_day_and_mgms_own_period():
     value = forecast()
     assert fresh(value, AT)
-    assert not fresh(value, AT+timedelta(minutes=61))
+    # 27 Dec 2026: the age of our last read no longer matters.
+    assert fresh(value, AT+timedelta(minutes=61))
+    ended = dict(value, period_start='2026-10-23T18:00:00+03:00', period_end='2026-10-24T08:30:00+03:00')
+    assert fresh(ended, AT) and not fresh(ended, AT+timedelta(minutes=30))
     assert not fresh(value, AT+timedelta(days=1))
     changed_check = dict(value, fetched_at=(AT-timedelta(minutes=10)).isoformat())
     assert asset_id(value) == asset_id(changed_check)
 
 
-def test_refresh_failure_blocks_previous_prepared_forecast(prepared, monkeypatch):
-    at = AT+timedelta(minutes=5)
-    monkeypatch.setattr(w, 'now', lambda: at)
+def refresh(store, monkeypatch, at, *, html=HTML, error=None):
+    calls = []
     class Fetcher:
         def get(self, url):
             assert url == SOURCE
-            raise requests.Timeout()
-    w.refresh_weather(prepared, at, Fetcher())
+            calls.append(url)
+            if error:
+                raise error
+            return html, url
+    monkeypatch.setattr(w, 'now', lambda: at)
+    w.refresh_weather(store, at, Fetcher())
+    return len(calls)
+
+
+@pytest.mark.parametrize('error', [requests.Timeout(), requests.ConnectionError(), requests.HTTPError(), requests.RequestException()])
+def test_an_unanswered_check_keeps_a_valid_forecast_and_it_is_published(prepared, monkeypatch, error):
+    before = prepared.rows('SELECT * FROM weather_stories')[0]
+    at = AT+timedelta(minutes=5)
+    assert refresh(prepared, monkeypatch, at, error=error) == 1
     row = prepared.rows('SELECT * FROM weather_stories')[0]
-    assert row['status'] == 'blocked' and row['last_result'] == 'source_timeout'
+    assert row == dict(before, last_result=w.weather_error_code(error))
     validate_record(row)
-    assert w.publish_weather(prepared, at, SITE, API(), lambda: None)['status'] == 'source_timeout'
+    api = API()
+    assert w.publish_weather(prepared, at, SITE, api, lambda: None)['status'] == 'published'
+    assert w.publish_weather(prepared, at+timedelta(minutes=12), SITE, api, lambda: None)['status'] == 'already_published'
+
+
+@pytest.mark.parametrize('change,code', [
+    (dict(error=requests.exceptions.SSLError()), 'source_tls_failed'),
+    (dict(error=ValueError('robots.txt disallows this path')), 'source_robots_denied'),
+    (dict(html=HTML.replace('Isparta', 'Antalya')), 'forecast_district_missing')])
+def test_a_refusal_or_changed_bulletin_still_blocks(prepared, monkeypatch, change, code):
+    at = AT+timedelta(minutes=5)
+    refresh(prepared, monkeypatch, at, **change)
+    row = prepared.rows('SELECT * FROM weather_stories')[0]
+    assert (row['status'], row['last_result']) == ('blocked', code)
+    refresh(prepared, monkeypatch, at+timedelta(minutes=16), error=requests.Timeout())
+    row = prepared.rows('SELECT * FROM weather_stories')[0]
+    assert row['status'] == 'blocked'
+    assert w.publish_weather(prepared, at+timedelta(minutes=17), SITE, API(), lambda: None)['status'] == 'source_timeout'
+
+
+def test_a_morning_without_any_forecast_stays_blocked(tmp_path, monkeypatch):
+    store = Store(tmp_path/'state.sqlite')
+    try:
+        assert refresh(store, monkeypatch, AT-timedelta(hours=5), error=requests.Timeout()) == 1
+        assert store.rows('SELECT * FROM weather_stories') == []  # A night miss is not the morning's result.
+        refresh(store, monkeypatch, AT, error=requests.Timeout())
+        row = store.rows('SELECT * FROM weather_stories')[0]
+        assert (row['status'], row['forecast'], row['last_result']) == ('blocked', None, 'source_timeout')
+        validate_record(row)
+    finally:
+        store.close()
+
+
+def test_early_reads_stop_after_one_answer_until_six(tmp_path, monkeypatch):
+    # The evening bulletin (18:00-18:00) read after midnight covers this morning.
+    html = HTML.replace('24.10.2026-06:00', '23.10.2026-18:00').replace('25.10.2026-06:00', '24.10.2026-18:00')
+    store = Store(tmp_path/'state.sqlite')
+    try:
+        assert refresh(store, monkeypatch, AT.replace(hour=0, minute=10), html=html) == 1
+        validate_record(store.rows('SELECT * FROM weather_stories')[0])
+        assert refresh(store, monkeypatch, AT.replace(hour=1), html=html) == 0
+        assert refresh(store, monkeypatch, AT.replace(hour=6, minute=20)) == 1
+        value = json.loads(store.rows('SELECT forecast FROM weather_stories')[0]['forecast'])
+        assert value['period_start'] == '2026-10-24T06:00:00+03:00'
+        assert refresh(store, monkeypatch, AT.replace(hour=9)) == 0
+    finally:
+        store.close()
+
+
+def test_the_default_reader_tries_a_timeout_once_more_and_never_loops(monkeypatch):
+    from news_engine import collect
+    calls = []
+    def timeout(self, url):
+        calls.append(url)
+        raise requests.Timeout()
+    monkeypatch.setattr(collect.Fetcher, '_get', timeout)
+    monkeypatch.setattr(collect.time, 'sleep', lambda seconds: None)
+    with pytest.raises(requests.Timeout):
+        w.fetch_forecast(AT)
+    assert calls == [SOURCE, SOURCE]
 
 
 @pytest.mark.parametrize('at', [AT-timedelta(minutes=1), AT+timedelta(hours=1)])

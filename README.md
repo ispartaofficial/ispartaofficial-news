@@ -13,7 +13,7 @@ belediyesi, Valilik, 12 ilçe kaymakamlığı, Kültür Müdürlüğü, altı ü
 kanalı ve Bubilet Isparta. ISUBÜ topluluk dizini ayrı keşif kanalıdır; listelenen
 topluluk sayısı çalışan etkinlik okuyucusu sayılmaz.
 [Kaynak kapsamı ve kalan engeller](docs/source-coverage.md).
-Ana dala alındıktan sonra GitHub'da saatte iki kez 07:20–23:50 arasında planlanır;
+Ana dala alındıktan sonra GitHub'da saatte iki kez 06:20–23:50 arasında planlanır;
 başlangıç gecikebilir. `Run workflow` ile tek araştırma da başlatılabilir.
 29 Ekim 2026: `config/runtime.json` Instagram yayını, bağımsız Meta bağlantısı, hava,
 nöbetçi eczane, kaynak fotoğrafı ve görsel üretim kapılarını açık; Facebook, öğrenme

@@ -32,7 +32,7 @@ def test_worker_behaviour_tests_pass_with_node():
 
 def test_research_accepts_an_input_free_main_dispatch_inside_the_same_cron_span():
     flow, events = load('research.yml')
-    assert [r['cron'] for r in events['schedule']] == ['20,50 4-20 * * *']
+    assert [r['cron'] for r in events['schedule']] == ['20,50 3-20 * * *']
     inputs = events['workflow_dispatch']['inputs']
     # The worker sends no inputs; every input must stay optional and default to empty.
     assert all(v.get('required') is False and v.get('default') == '' for v in inputs.values())

@@ -10,9 +10,11 @@ Kart Isparta’nın mevcut gül logosunu, açık zeminini ve küçük fuşya/mü
 
 ## Bulut zamanlaması
 
-Normal araştırma 06:00–08:59 arasında güncel tahmini yeniler ve kartı Pages’e dağıtır. 07:35 hedefli erken hava işi, yalnız güncel ve dağıtılmış bir kart varsa 08:00’a en fazla 25 dakika bekler. 08:00, 08:17, 08:32 ve 08:47 aynı günlük yola güvenli yedek tetikleyicilerdir. Güvenilir main araştırmasının 07–08 yerel saatinde başlatılmış başarılı tamamlanması da bu yolu tetikleyebilir. GitHub kuyruk gecikmesi nedeniyle tam dakika garantisi yoktur.
+Normal araştırma 09:00’dan önceki her turunda güncel tahmini yeniler ve kartı Pages’e dağıtır; planlı turlar 06:20, 06:50, 07:20, 07:50 ve 08:20’dir. 07:35 hedefli erken hava işi, yalnız güncel ve dağıtılmış bir kart varsa 08:00’a en fazla 25 dakika bekler. 08:00, 08:17, 08:32 ve 08:47 aynı günlük yola güvenli yedek tetikleyicilerdir. Güvenilir main araştırmasının 07–08 yerel saatinde başlatılmış başarılı tamamlanması da bu yolu tetikleyebilir. GitHub kuyruk gecikmesi nedeniyle tam dakika garantisi yoktur.
 
-Yayın sırasında kaynak kontrolü en fazla 90 dakika eski olmalı; doğru gün ve açık geçerlilik korunmalıdır. Canlı manifest ve gerçek 1080×1920 JPEG’nin SHA-256 değerleri karşılaştırılır. 09:00 ve sonrasında geç telafi yayını yoktur. Zamanı geçmiş veya eski tahmin paylaşılmaz.
+Yayın sırasında tahmin aynı gün okunmuş ve MGM’nin yazdığı bitiş saati geçmemiş olmalıdır. Canlı manifest ve gerçek 1080×1920 JPEG’nin SHA-256 değerleri karşılaştırılır. 09:00 ve sonrasında geç telafi yayını yoktur. Zamanı geçmiş veya eski tahmin paylaşılmaz.
+
+Geçerli tahmin korunur (27 Aralık 2026): MGM’den yanıt alınamayan kontrol (`source_timeout`, `source_connection_failed`, `source_http_error`, `source_unavailable`) aynı gün okunmuş ve süresi dolmamış kartı engellemez; kart `prepared` kalır, neden `last_result` alanında görünür. MGM yanıt verip satırı kaldırırsa, okunamaz metin verirse veya bülten 08:00’ı kapsamazsa kart eskisi gibi engellenir; TLS ve robots hataları da engeller. Zaman aşımında aynı turda bir kez daha denenir. O sabah hiç tahmin okunamadıysa story çıkmaz.
 
 ## Kalıcı yayın ve izinler
 

@@ -75,7 +75,8 @@ def parse_forecast(html, at):
 def fetch_forecast(at, fetcher=None):
     if fetcher is None:
         from .collect import Fetcher
-        fetcher = Fetcher([{'url': SOURCE, 'enabled': True}])
+        # One second read after a timeout or dropped connection, never a loop.
+        fetcher = Fetcher([{'url': SOURCE, 'enabled': True, 'transient_retries': 1}])
     html, _ = fetcher.get(SOURCE)
     return parse_forecast(html, at)
 
@@ -100,9 +101,29 @@ def weather_error_code(exc):
     return 'forecast_invalid'
 
 
+# The source did not answer; it said nothing about the forecast already read.
+# TLS, robots and unreadable/changed bulletins are not in this set: they block.
+UNANSWERED = frozenset(('source_timeout', 'source_connection_failed', 'source_http_error', 'source_unavailable'))
+MORNING_HOUR = 6
+
+
+def still_valid(payload, at):
+    """Today's forecast, read today, inside MGM's own validity period."""
+    try:
+        return fresh(json.loads(payload), at)
+    except ValueError:
+        return False
+
+
 def refresh_weather(store, at, fetcher=None):
+    """Read today's forecast in any research run before 09:00.
+
+    27 Dec 2026: Seferihisar threw away a forecast valid until 18:00 because
+    later checks timed out; this factory shared the rule. A check without an
+    answer now keeps a still-valid card.
+    """
     at = at.astimezone(TZ)
-    if not 6 <= at.hour < 9:
+    if at.hour >= 9:
         return
     day = at.date().isoformat()
     old = store.rows('SELECT * FROM weather_stories WHERE day=?', (day,))
@@ -112,6 +133,9 @@ def refresh_weather(store, at, fetcher=None):
     if (old and old['status'] == 'prepared' and old['forecast']
             and datetime.fromisoformat(old['checked_at']) > at-timedelta(minutes=15)):
         return
+    valid = bool(old and old['status'] == 'prepared' and old['forecast'] and still_valid(old['forecast'], at))
+    if valid and at.hour < MORNING_HOUR:
+        return  # One good night read is enough; morning runs look for a newer bulletin.
     try:
         value = fetch_forecast(now(), fetcher)
         if value['date'] != day:
@@ -126,6 +150,13 @@ def refresh_weather(store, at, fetcher=None):
     except (requests.RequestException, ValueError, TypeError, KeyError) as exc:
         payload = old['forecast'] if old else None
         status, result = 'blocked', weather_error_code(exc)
+        if at.hour < MORNING_HOUR:
+            return  # A night miss is not the morning's result; the next run asks again.
+        if valid and result in UNANSWERED:
+            # Keep the card and its last successful check time; show only the reason.
+            with store.db:
+                store.db.execute("UPDATE weather_stories SET last_result=? WHERE day=? AND status='prepared'", (result, day))
+            return
     with store.db:
         store.db.execute('INSERT INTO weather_stories(day,forecast,status,checked_at,last_result) VALUES(?,?,?,?,?) '
                          'ON CONFLICT(day) DO UPDATE SET forecast=excluded.forecast,status=excluded.status,'

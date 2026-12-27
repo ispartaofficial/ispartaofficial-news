@@ -16,7 +16,8 @@ const MINUTE = 60000;
 // and a story job waiting for the shared lock is a real job, so its run still blocks.
 export const STALE_MINUTES = 30;
 const MAX_STALE_CHECKS = 3;
-// Same span as the GitHub cron '20,50 4-20 * * *' (07:20-23:50 TR). UTC minutes of day.
+// 07:20-23:50 TR, UTC minutes of day. The GitHub cron '20,50 3-20 * * *' also runs
+// at 06:20 and 06:50 TR for the forecast; this backup does not cover those two.
 export const DISPATCH_OPEN = 4*60+20, DISPATCH_CLOSE = 20*60+51;
 export const RECENT_MINUTES = 25;
 // weather-story/pharmacy-story accept a research run created in these UTC hours and

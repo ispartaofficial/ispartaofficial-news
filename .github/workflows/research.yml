@@ -11,8 +11,10 @@ on:
         type: string
         default: ""
   schedule:
-    # Europe/Istanbul: 07:20–23:50, twice hourly. GitHub may start later.
-    - cron: '20,50 4-20 * * *'
+    # Europe/Istanbul: 06:20–23:50, twice hourly. GitHub may start later.
+    # 06:20 and 06:50 (27 Dec 2026) give the 08:00 forecast two more chances;
+    # news still waits for its own posting hours (from 07:00).
+    - cron: '20,50 3-20 * * *'
 permissions:
   contents: read
 concurrency:
