@@ -14,7 +14,7 @@ Yayın yalnız güvenilir main çalışmasında `instagram-production` ortamın�
 Araştırma işine Instagram anahtarı verilmez. Ortak concurrency grubu araştırma,
 eczane ve normal yayın durumunun çakışmasını önler.
 
-Araştırma 07:20–23:50 arasında saatte iki kez planlanır. 29 Ekim 2026 itibarıyla
+Araştırma 06:20–23:50 arasında saatte iki kez planlanır. 29 Ekim 2026 itibarıyla
 motorun 08:30, 12:30, 15:00, 18:30 ve 21:00 yayın pencerelerinde günde en fazla üç
 haber gönderisi ve her birinin ilk eşleşen story'si yayımlanır. 25 Ekim'den beri
 aynı gün 20:00–22:59'da aslen yayımlanan ve ilk kez o akşam bulunan yeni bir haber

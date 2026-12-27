@@ -153,6 +153,6 @@ alanı yalnız Sahip'in sözleriyle doldurulur, onaysız paket üretilmez.
    `ofis.py ilerlet <id> --url <permalink>` ile kaydedin.
 
 Yayın, `Research and prepare Isparta content` iş akışının `publish` işinde
-(07:20–23:50 arası saatte iki kez) haber ve şehir köşesinden sonra çalışır;
+(06:20–23:50 arası saatte iki kez) haber ve şehir köşesinden sonra çalışır;
 yayın kapıları (`config/runtime.json` → `office_queue_enabled`, GitHub yayın
 değişkenleri) haberlerle aynıdır.

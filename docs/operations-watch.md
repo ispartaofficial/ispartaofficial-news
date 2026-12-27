@@ -25,7 +25,7 @@ geçince kapatır. Kullanıcının kendi issue'larına dokunmaz.
 | `source_silent` | Daha önce kayıt vermiş bir kaynak şu an `empty`/`failed` ve en yeni kendi kaydı (`first_seen`) 72 saatten eski. Issue kaynak kimliğini, durumunu ve son yeni kayıt tarihini listeler. |
 | `panel_unreachable` / `invalid_panel` | Panel okunamadı veya doğrulanamadı. |
 
-Isparta'ya özgü iki fark vardır. Araştırma 07:20–23:50 arasında çalışır ve
+Isparta'ya özgü iki fark vardır. Araştırma 06:20–23:50 arasında çalışır ve
 GitHub bazı turları atlar (25–30 Ekim'de 157 dakikaya varan boşluk); bu yüzden
 gündüz eşiği 3 saattir, gece yalnız sabah turlarının hiç gelmemesi uyarı verir.
 Panel yalnız araştırma dağıtımıyla yenilendiği için hava ve eczane, ancak pencere

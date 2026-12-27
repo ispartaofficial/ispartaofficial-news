@@ -55,7 +55,7 @@ def quiet(snapshot):
 
 
 def stale_after(local):
-    # research.yml runs 07:20–23:50 TR and GitHub skips some slots (gaps up to
+    # research.yml runs 06:20–23:50 TR and GitHub skips some slots (gaps up to
     # 157 min seen on 25–30 Oct). Overnight only a missing morning run counts.
     return timedelta(hours=3) if local.hour >= 10 else timedelta(hours=11)
 

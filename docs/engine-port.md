@@ -39,7 +39,7 @@ kurulum kimliği olmadan açılamaz; yanlış GitHub deposuna durum yazımı red
 
 ## Bulut akışı
 
-`research.yml`, Türkiye saati 07:20–23:50 arasında saatte iki kez çalışacak
+`research.yml`, Türkiye saati 06:20–23:50 arasında saatte iki kez çalışacak
 şekilde tanımlıdır. GitHub işleri gecikebilir; bu bir kesintisiz süreç/saniye
 garantisi değildir. Tek üretim kilidi altında kaynakları okur, bağımsız
 `automation-state` dalını geri yükler, içerikleri hazırlar, güvenli durumu kaydeder

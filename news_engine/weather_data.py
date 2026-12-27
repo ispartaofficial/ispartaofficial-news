@@ -71,9 +71,11 @@ def fresh(forecast, at):
             return False
         at = at.astimezone(TZ)
         fetched = datetime.fromisoformat(forecast['fetched_at']).astimezone(TZ)
-        return (forecast['date'] == at.date().isoformat()
+        # 27 Dec 2026: MGM's own validity period decides, not the age of our last
+        # read. The bulletin must have been read today and must still be running.
+        return (forecast['date'] == at.date().isoformat() == fetched.date().isoformat()
                 and datetime.fromisoformat(forecast['period_start']) <= at < datetime.fromisoformat(forecast['period_end'])
-                and at-timedelta(minutes=90) <= fetched <= at+timedelta(minutes=5))
+                and fetched <= at+timedelta(minutes=5))
     except (ValueError, TypeError, KeyError):
         return False
 
