@@ -491,6 +491,9 @@ def publish(store, at: datetime, site_url: str, adapter=None, checkpoint=None, *
     urls = _deployed(api, SITE, entry)
     if not urls:
         return {'status': 'media_not_deployed', 'id': entry['id'], **result}
+    from .instagram import QUOTA_FULL, quota_blocks
+    if quota_blocks(api):  # An uncertain claim here would stop the whole office queue.
+        return {'status': QUOTA_FULL, 'id': entry['id'], **result}
     with store.db:
         changed = store.db.execute("INSERT OR IGNORE INTO office_posts(id,day,status,claimed_at) VALUES(?,?,'publishing',?)",
                                    (entry['id'], at.date().isoformat(), at.isoformat()))
@@ -585,6 +588,9 @@ def publish_story(store, at: datetime, site_url: str, adapter=None, checkpoint=N
     urls = _deployed(api, SITE, entry)
     if not urls:
         return {'status': 'media_not_deployed', 'id': entry['id'], **result}
+    from .instagram import QUOTA_FULL, quota_blocks
+    if quota_blocks(api, len(urls)):  # Every frame is its own publication.
+        return {'status': QUOTA_FULL, 'id': entry['id'], **result}
     with store.db:
         changed = store.db.execute("INSERT OR IGNORE INTO office_stories(id,day,status,claimed_at,container_ids,media_ids) "
                                    "VALUES(?,?,'publishing',?,'[]','[]')", (entry['id'], at.date().isoformat(), at.isoformat()))

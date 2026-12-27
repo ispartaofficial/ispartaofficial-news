@@ -68,6 +68,7 @@ class Response:
 
 class Graph:
     """Pages and the Graph API, mocked at the HTTP session; the real adapter runs."""
+    quota_used = 0
 
     def __init__(self, public, snapshot):
         self.public, self.snapshot = Path(public), snapshot
@@ -88,6 +89,8 @@ class Graph:
                 return Response({'status_code': 'FINISHED'})
             if params.get('fields') == 'permalink':
                 return Response({'permalink': 'https://www.instagram.com/p/DOfis' + path + '/'})
+            if path == f'{ACCOUNT}/content_publishing_limit':
+                return Response({'data': [{'quota_usage': self.quota_used, 'config': {'quota_total': 50}}]})
             raise AssertionError(path)
         self.writes.append((path, dict(data)))
         if path.endswith('/media_publish') and self.fail_publish:
@@ -355,3 +358,13 @@ def test_state_validation_needs_only_the_standard_library():
     code = ("import sys; sys.modules['requests'] = None; sys.modules['PIL'] = None; sys.modules['bs4'] = None; "
             "import news_engine.security, news_engine.office_queue")
     subprocess.run([sys.executable, '-c', code], check=True, cwd=oq.ROOT)
+
+
+def test_a_full_meta_quota_leaves_the_office_post_unclaimed(env, tmp_path, monkeypatch):
+    store, queue = env
+    write_entry(queue, 17)
+    monkeypatch.setattr(Graph, 'quota_used', 50)
+    result, graph = run(store, queue, SLOT + timedelta(minutes=7), tmp_path)
+    assert result['status'] == 'quota_full' and graph.writes == [] and oq.rows(store) == []
+    monkeypatch.setattr(Graph, 'quota_used', 49)
+    assert run(store, queue, SLOT + timedelta(minutes=9), tmp_path)[0]['status'] == 'published'
