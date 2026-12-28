@@ -11,6 +11,11 @@ from .weather_copy import VERSION as DISPLAY_VERSION
 
 # Verified via MGM's own Antalya navigation link. b=7 is Kayseri, not Antalya.
 SOURCE = 'https://www.mgm.gov.tr/tahmin/gunluk-tahmin.aspx?b=2'
+# Used only when MGM gives no usable bulletin; see weather_backup.py.
+PLACE = 'Isparta'
+BACKUP_POINT = (37.7648, 30.5566)
+BACKUP_SOURCE = f'https://api.met.no/weatherapi/locationforecast/2.0/compact?lat={BACKUP_POINT[0]}&lon={BACKUP_POINT[1]}'
+BACKUP_CREDIT = 'Hava verisi: MET Norway'  # CC BY 4.0 asks for the name.
 SITE = 'https://ispartaofficial.github.io/ispartaofficial-news'
 VERSION = 'isparta-weather-v1'
 FIELDS = {'date', 'place', 'condition', 'low', 'high', 'period_start', 'period_end',
@@ -30,7 +35,7 @@ RESULTS = {'prepared', 'published', 'already_published', 'outside_window', 'disa
 def validate_forecast(value):
     if (not isinstance(value, dict) or set(value) != FIELDS
             or value['display_version'] != DISPLAY_VERSION or value['brand_version'] != BRAND_VERSION
-            or value['place'] != 'Isparta' or value['source_url'] != SOURCE):
+            or value['place'] != 'Isparta' or value['source_url'] not in (SOURCE, BACKUP_SOURCE)):
         raise ValueError('Invalid Isparta forecast identity')
     day = date.fromisoformat(value['date'])
     if day.isoformat() != value['date']:
@@ -55,6 +60,11 @@ def validate_forecast(value):
     from .weather_copy import display_condition
     display_condition(value)
     return value
+
+
+def credit(forecast):
+    """Name on the card, only for the source whose licence asks for it."""
+    return BACKUP_CREDIT if forecast['source_url'] == BACKUP_SOURCE else None
 
 
 def asset_id(forecast):

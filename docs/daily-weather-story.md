@@ -14,7 +14,18 @@ Normal araştırma 09:00’dan önceki her turunda güncel tahmini yeniler ve ka
 
 Yayın sırasında tahmin aynı gün okunmuş ve MGM’nin yazdığı bitiş saati geçmemiş olmalıdır. Canlı manifest ve gerçek 1080×1920 JPEG’nin SHA-256 değerleri karşılaştırılır. 09:00 ve sonrasında geç telafi yayını yoktur. Zamanı geçmiş veya eski tahmin paylaşılmaz.
 
-Geçerli tahmin korunur (27 Aralık 2026): MGM’den yanıt alınamayan kontrol (`source_timeout`, `source_connection_failed`, `source_http_error`, `source_unavailable`) aynı gün okunmuş ve süresi dolmamış kartı engellemez; kart `prepared` kalır, neden `last_result` alanında görünür. MGM yanıt verip satırı kaldırırsa, okunamaz metin verirse veya bülten 08:00’ı kapsamazsa kart eskisi gibi engellenir; TLS ve robots hataları da engeller. Zaman aşımında aynı turda bir kez daha denenir. O sabah hiç tahmin okunamadıysa story çıkmaz.
+Geçerli tahmin korunur (27 Aralık 2026): MGM’den yanıt alınamayan kontrol (`source_timeout`, `source_connection_failed`, `source_http_error`, `source_unavailable`) aynı gün okunmuş ve süresi dolmamış kartı engellemez; kart `prepared` kalır, neden `last_result` alanında görünür. MGM yanıt verip satırı kaldırırsa, okunamaz metin verirse veya bülten 08:00’ı kapsamazsa kart eskisi gibi engellenir; TLS ve robots hataları da engeller. Zaman aşımında aynı turda bir kez daha denenir.
+
+### Yedek hava kaynağı (28 Aralık 2026)
+
+27 ve 28 Aralık sabahlarında mgm.gov.tr iki fabrikanın bulut işlerine yanıt vermedi ve hava story’si iki sayfada da çıkmadı. Artık 06:00’dan sonra MGM’den geçerli kart alınamazsa aynı turda MET Norway Locationforecast (`api.met.no`) okunur (`weather_backup.py`). Bu, anahtarsız, ücretsiz ve herkese açık bir servistir; veri lisansı CC BY 4.0 olduğu için yalnız bu karta küçük “Hava verisi: MET Norway” yazısı eklenir. MGM kartında yazı yoktur.
+
+- MGM her zaman önce denenir; yanıt verirse yedek hiç sorulmaz ve hazır yedek kartın yerini MGM kartı alır.
+- Yalnız Isparta’nın kendi noktasının 06:00–18:00 saatleri okunur. En yüksek sıcaklık o saatlerin en yükseğidir; gece değeri yazılmaz.
+- 12:00–16:59 saatlerinden biri eksikse, model 24 saatten eskiyse, yer/birim/simge beklenenden farklıysa kart hazırlanmaz.
+- Hazır yedek kart aynı sabah değiştirilmez; dağıtılmış görselle kayıt böylece hep aynı kalır. `last_result` MGM’nin nedenini göstermeye devam eder.
+- İki kaynak da yanıt vermezse story çıkmaz.
+- Elle “Run workflow” önizlemesi yedek kaynağın buluttan okunduğunu da yazar.
 
 ## Kalıcı yayın ve izinler
 

@@ -269,7 +269,8 @@ def run(db_path, public_dir, config_path, *, at=None, fetcher=None, collection=N
             settings = json.loads((ROOT / 'config/runtime.json').read_text(encoding='utf-8'))
             if settings.get('weather_enabled') is True:
                 from news_engine.weather import refresh_weather
-                refresh_weather(store, at)
+                from news_engine.weather_backup import backup_reader
+                refresh_weather(store, at, backup=backup_reader())
         assets = export(store, Path(public_dir), sources, at)
         validate_state(Path(db_path))
         report = public_report(collection)
