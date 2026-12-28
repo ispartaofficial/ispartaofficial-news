@@ -16,7 +16,7 @@ import requests
 from .brand import VERSION as BRAND_VERSION
 from .domain import TZ, now
 from .weather_copy import VERSION as DISPLAY_VERSION, WeatherTextError, display_condition
-from .weather_data import SOURCE, SITE, asset_id, fresh, validate_forecast
+from .weather_data import BACKUP_SOURCE, SOURCE, SITE, asset_id, fresh, validate_forecast
 
 ACCOUNT = '17841403171726739'
 REPOSITORY = 'ispartaofficial/ispartaofficial-news'
@@ -115,12 +115,36 @@ def still_valid(payload, at):
         return False
 
 
-def refresh_weather(store, at, fetcher=None):
+def _payload(value, day):
+    if value['date'] != day:
+        raise ValueError('Research crossed a local day boundary')
+    from .weather_render import condition_layout
+    try:
+        condition_layout(value)
+    except (ValueError, OSError):
+        raise WeatherTextError('Complete forecast cannot fit safely') from None
+    return json.dumps(value, ensure_ascii=False)
+
+
+def backup_payload(backup, day):
+    """The second source's card for this morning, or None; it never raises."""
+    if backup is None:
+        return None
+    from .weather_backup import read_backup
+    try:
+        return _payload(read_backup(backup, now), day)
+    except (requests.RequestException, ValueError, TypeError, KeyError, IndexError, AttributeError):
+        return None
+
+
+def refresh_weather(store, at, fetcher=None, backup=None):
     """Read today's forecast in any research run before 09:00.
 
     27 Dec 2026: Seferihisar threw away a forecast valid until 18:00 because
     later checks timed out; this factory shared the rule. A check without an
-    answer now keeps a still-valid card.
+    answer now keeps a still-valid card. 28 Dec 2026: MGM stayed silent for a
+    second morning, so `backup` (weather_backup) supplies the card when MGM has
+    none; `last_result` keeps MGM's own reason, and a later MGM answer wins.
     """
     at = at.astimezone(TZ)
     if at.hour >= 9:
@@ -137,26 +161,20 @@ def refresh_weather(store, at, fetcher=None):
     if valid and at.hour < MORNING_HOUR:
         return  # One good night read is enough; morning runs look for a newer bulletin.
     try:
-        value = fetch_forecast(now(), fetcher)
-        if value['date'] != day:
-            raise ValueError('Research crossed a local day boundary')
-        from .weather_render import condition_layout
-        try:
-            condition_layout(value)
-        except (ValueError, OSError):
-            raise WeatherTextError('Complete forecast cannot fit safely') from None
-        payload = json.dumps(value, ensure_ascii=False)
+        payload = _payload(fetch_forecast(now(), fetcher), day)
         status = result = 'prepared'
     except (requests.RequestException, ValueError, TypeError, KeyError) as exc:
         payload = old['forecast'] if old else None
         status, result = 'blocked', weather_error_code(exc)
         if at.hour < MORNING_HOUR:
             return  # A night miss is not the morning's result; the next run asks again.
-        if valid and result in UNANSWERED:
+        if valid and (result in UNANSWERED or json.loads(old['forecast'])['source_url'] == BACKUP_SOURCE):
             # Keep the card and its last successful check time; show only the reason.
             with store.db:
                 store.db.execute("UPDATE weather_stories SET last_result=? WHERE day=? AND status='prepared'", (result, day))
             return
+        if replacement := backup_payload(backup, day):
+            payload, status = replacement, 'prepared'
     with store.db:
         store.db.execute('INSERT INTO weather_stories(day,forecast,status,checked_at,last_result) VALUES(?,?,?,?,?) '
                          'ON CONFLICT(day) DO UPDATE SET forecast=excluded.forecast,status=excluded.status,'
@@ -496,7 +514,19 @@ def main():
     if not args.preview:
         parser.error('Use the authorized isparta.production weather entrypoint')
     # Preview never opens durable state, reads a social credential, or contacts Meta.
-    value = fetch_forecast(now())
+    from .weather_backup import backup_reader, day_forecast, parse_backup
+    at = now().astimezone(TZ)
+    text, _ = backup_reader().get(BACKUP_SOURCE)
+    day = at.date() + timedelta(days=at.hour >= 12)
+    condition, high = day_forecast(text, day, at)
+    print(json.dumps({'backup_day': day.isoformat(), 'condition': condition, 'high': high}, ensure_ascii=False))
+    try:
+        value = fetch_forecast(now())
+    except requests.RequestException as exc:
+        print(json.dumps({'mgm': weather_error_code(exc)}))
+        if at.hour >= 12:
+            return  # The backup is read for one morning only; no afternoon card is invented.
+        value = parse_backup(text, at)
     from .weather_render import render_weather
     output = Path('work/weather-preview')
     output.mkdir(parents=True, exist_ok=True)
@@ -506,7 +536,7 @@ def main():
                   sha256={path: hashlib.sha256((output/path).read_bytes()).hexdigest()})
     (output/'data.json').write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding='utf-8')
     print(json.dumps({'date': value['date'], 'place': value['place'], 'condition': display_condition(value),
-                      'low': value['low'], 'high': value['high'], 'source': SOURCE,
+                      'low': value['low'], 'high': value['high'], 'source': value['source_url'],
                       'preview_only': True, 'publication_attempted': False}, ensure_ascii=False))
 
 

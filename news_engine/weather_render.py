@@ -9,7 +9,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageOps
 from .brand import logo_path
 from .render import font, wrap
 from .text_quality import ensure_glyphs
-from .weather_data import asset_id, validate_forecast
+from .weather_data import asset_id, credit, validate_forecast
 from .weather_copy import display_condition
 
 SCALE = 2
@@ -160,6 +160,8 @@ def render_weather(forecast, public_dir, *, preview=False):
     if high is not None and forecast['low'] is not None:
         text(540,y+54,f"Gece {forecast['low']}°",32,ACCENT,True,'mt')
     text(92,1740,'@ispartaofficial',27,PLUM,True)
+    if credit(forecast):
+        text(988,1743,credit(forecast),22,MUTED,False,'rt')
     if preview:
         text(92,1813,'ÖRNEK TASARIM · PAYLAŞILMADI',22,MUTED)
     relative=f'media/{asset_id(forecast)}/story-1.jpg'
