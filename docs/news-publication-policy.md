@@ -109,6 +109,13 @@ nöbetçi eczane story'siyle (`docs/daily-pharmacy-story.md`) paylaşılıyor.
   başlığın hemen ardından üç noktayla ya da aynı kelimenin devamıyla sürüyor).
 - **`headline_too_short`** (26 Kasım 2026): Görünen başlık 3 kelimeden kısa
   ("Barınakta"). Mevcut başlık üretimi değişmedi; kapı yalnız sonucu denetler.
+- **`political_review_required`** (29 Aralık 2026): Parti, milletvekili, bakan,
+  genel başkan veya Cumhurbaşkanı geçen haber kendiliğinden yayınlanmaz, Sahip'e
+  sorulur (`news_engine/political.py`; Seferihisar'daki kuralın aynısı). Atama
+  haberindeki "Cumhurbaşkanı … imzasıyla" kalıbı ve merhum 9. Cumhurbaşkanı Süleyman
+  Demirel tek başına engellemez. Bekleyenler panelde `operations.political_review`
+  altında adıyla durur. Onay, `config/political-approvals.json` dosyasına haber
+  adresi, Sahip'in kendi sözü ve tarihle PR üzerinden yazılır.
 
 Bu kapı her araştırma turunda ve her yayın denemesinden önce `prepare` içinde
 yeniden çalışır; bu yüzden kapıdan önce kuyruğa girmiş hazır kart da

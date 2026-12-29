@@ -160,6 +160,9 @@ def news_editorial_reason(item: dict) -> str | None:
         return 'editorial_copy_required'
     if reason := dedicated_service_reason(item):
         return reason
+    from .political import reason as political_reason
+    if reason := political_reason(item):
+        return reason
     if date_mismatch(item):
         # The card would carry one of the two dates, and nothing says which.
         return 'date_mismatch'
