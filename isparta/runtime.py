@@ -25,6 +25,7 @@ SITE = 'https://ispartaofficial.github.io/ispartaofficial-news'
 TICKET_SOURCES = ('bubilet-isparta', 'biletinial-isparta', 'biletinial-isparta-sahne', 'etkinlik-isparta')
 PENDING_NEWS_AGE = timedelta(hours=48)
 PENDING_NEWS_CAP = 6
+PENDING_EVENT_CAP = 20
 
 
 # Local press covers the whole region, so each article must prove its own
@@ -217,6 +218,19 @@ def pending_news(store, at):
     return pending
 
 
+def pending_events(store, at):
+    """Upcoming shows with an unpublished card, soonest first per source."""
+    waiting = {p['item_id'] for p in store.posts() if p['status'] in ('prepared', 'blocked_source')}
+    upcoming = [(start, item) for item in store.items('event') if item['id'] in waiting
+                and (start := parse_date(item.get('start'))) and start > at]
+    pending = {}
+    for _, item in sorted(upcoming, key=lambda row: row[0]):
+        urls = pending.setdefault(item['source_id'], [])
+        if item['url'] not in urls and len(urls) < PENDING_EVENT_CAP:
+            urls.append(item['url'])
+    return pending
+
+
 # 13 Dec 2026: a source that timed out or dropped the connection in each of its
 # last BACKOFF_AFTER attempts sits out PROBE_EVERY - 1 runs and is probed in the
 # next one (about every two hours), so a dead host cannot slow every run. HTTP
@@ -255,7 +269,10 @@ def run(db_path, public_dir, config_path, *, at=None, fetcher=None, collection=N
     store = Store(db_path)
     try:
         if live_collection:
-            collection = collect_sources(config_path, at=at, fetcher=fetcher, pending=pending_news(store, at),
+            pending = pending_news(store, at)
+            for source_id, urls in pending_events(store, at).items():
+                pending[source_id] = pending.get(source_id, []) + urls
+            collection = collect_sources(config_path, at=at, fetcher=fetcher, pending=pending,
                                          backoff=backoff_sources(store))
         if parse_date(collection['checked_at']) != at:
             raise ValueError('Collection must belong to this run')

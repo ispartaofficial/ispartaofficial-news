@@ -124,10 +124,10 @@ def test_the_registry_stays_at_forty_records_and_every_source_is_still_read():
     assert [m['id'] for m in RECORDS['biletinial-isparta']['members']] == ['biletinial-isparta-sahne']
     assert len(SOURCES) == 42 and {'haberler-isparta', 'sondakika-isparta', 'dha-isparta',
                                    'biletinial-isparta', 'biletinial-isparta-sahne'} <= set(SOURCES)
-    # The merged theatre list is read exactly as before the merge.
+    # The merged theatre list is read as before the merge (29 Dec 2026: up to 40 shows).
     stage = SOURCES['biletinial-isparta-sahne']
     assert (stage['url'], stage['reader'], stage['detail_path'], stage['event_category'], stage['max_details']) == (
-        'https://biletinial.com/tr-tr/tiyatro/isparta', 'listed_sessions', '/tr-tr/tiyatro/(?!isparta$)[a-z0-9-]+', 'theatre', 14)
+        'https://biletinial.com/tr-tr/tiyatro/isparta', 'listed_sessions', '/tr-tr/tiyatro/(?!isparta$)[a-z0-9-]+', 'theatre', 40)
     assert 'members' not in SOURCES['biletinial-isparta'] and ENGINE['sondakika-isparta']['url'] == 'https://www.sondakika.com/isparta/'
     assert {'haberler-isparta', 'sondakika-isparta', 'dha-isparta'} <= set(PRESS)
 

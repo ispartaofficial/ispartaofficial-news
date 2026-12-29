@@ -285,7 +285,7 @@
       "reader": "listed_sessions",
       "link_selector": "a[href]",
       "detail_path": "/tr-tr/muzik/(?!isparta$)[a-z0-9-]+",
-      "max_details": 14,
+      "max_details": 40,
       "event_category": "concert",
       "ticket_platform": "Biletinial",
       "session_text": true,
