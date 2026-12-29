@@ -27,6 +27,9 @@ from .domain import TZ, canonical, category, digest, local, normalized, now, par
 
 AGENT = "IspartaOfficial/0.1 (+https://github.com/ispartaofficial/ispartaofficial-news)"
 MAX_BYTES = 2_000_000
+# 30 Dec 2026: İzmir's municipality publishes camera originals (2-8 MB), so none
+# of its stories ever got its own photograph. Pages keep the smaller limit.
+MAX_PICTURE_BYTES = 15_000_000
 MONTHS = {name: index for index, name in enumerate(("ocak", "şubat", "mart", "nisan", "mayıs", "haziran", "temmuz", "ağustos", "eylül", "ekim", "kasım", "aralık"), 1)}
 
 
@@ -217,7 +220,7 @@ class Fetcher:
                 body = bytearray()
                 for chunk in response.iter_content(65536):
                     body.extend(chunk)
-                    if len(body) > MAX_BYTES:
+                    if len(body) > (MAX_PICTURE_BYTES if binary else MAX_BYTES):
                         raise ValueError("Response too large")
                 if binary:
                     if response.headers.get('Content-Type','').split(';')[0].strip().lower() not in ('image/jpeg','image/png','image/webp'):

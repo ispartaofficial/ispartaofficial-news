@@ -208,8 +208,9 @@ def _export(store: Store, public_dir: Path, sources: list[dict], at: datetime, d
         snapshot['weather_story'] = export_weather(store, public_dir, at)
         from .pharmacy import export as export_pharmacy
         snapshot['pharmacy_story'] = export_pharmacy(store, public_dir, at)
-        from .city_features import export as export_city
+        from .city_features import export as export_city, remaining as city_bank
         snapshot['city_feature'] = export_city(store, public_dir, at)
+        snapshot['city_feature_remaining'] = city_bank(store)
         from .office_queue import export as export_office
         snapshot['office_queue'] = export_office(store, public_dir, at)
     if catalogue_path.exists():

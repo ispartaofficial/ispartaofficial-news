@@ -31,7 +31,7 @@ PENDING_EVENT_CAP = 20
 # Local press covers the whole region, so each article must prove its own
 # Isparta locality; institutional sources are local by reviewed scope.
 # 24 Dec 2026: a news agency and its re-publishers cover the whole country.
-PRESS = ('bomba32', 'demokrat32', 'uyan32', 'haber32', 'kanal32', 'ajans32', 'davrazhaber',
+PRESS = ('ispartamanset', 'yalvachaber', 'bomba32', 'demokrat32', 'uyan32', 'haber32', 'kanal32', 'ajans32', 'davrazhaber',
          'haberler-isparta', 'sondakika-isparta', 'dha-isparta')
 
 
@@ -120,6 +120,9 @@ def adapt(row):
             fields['verification_holds'].append('participation_conditions_exceed_card_budget')
         if type(row.get('price')) in (int, float):
             fields['price'] = str(row['price'])
+    if row.get('publisher_locality') is True:
+        # The paper filed it under Isparta (research.publisher_locality); bound to this text.
+        fields['local_evidence'] = locality_proof(fields)
     return with_validity(fields)
 
 
@@ -194,7 +197,7 @@ def ingest(store, collection, sources, at):
             n = accepted_by_source.get(h['id'], 0)
             store.db.execute('INSERT OR REPLACE INTO source_health VALUES(?,?,?,?,?,?,?)',
                 (h['id'], at.isoformat(), {'parsed': 'ok', 'partial': 'partial', 'empty': 'empty'}.get(h['status'], 'failed'),
-                 h['parsed_items'], n, len(h['errors']), None))
+                 h['parsed_items'], n, len(h['errors']), h.get('latest_published_at')))
         store.db.execute('UPDATE runs SET finished_at=?,collected=?,errors=? WHERE id=?',
                          (at.isoformat(), len(collection['items']), json.dumps(errors), run_id))
         store.db.execute('DELETE FROM runs WHERE id NOT IN (SELECT id FROM runs ORDER BY id DESC LIMIT 100)')

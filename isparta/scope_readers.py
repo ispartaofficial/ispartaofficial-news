@@ -531,7 +531,9 @@ def listed_sessions(html, url, source):
         except (ValueError, TypeError):
             continue
     events = [o for o in found if o.get('@type') == 'Event' and norm(o.get('name')) == norm(title)]
-    if not events or len(events) > 40:
+    # 29 Dec 2026: Kuyucaklı Yusuf's tour reached 41 dates and the whole play was
+    # refused. Only Isparta's own sessions leave this reader, so the bound is wide.
+    if not events or len(events) > 200:
         raise ValueError('ticket_event_schema_required')
     category = _listed_category(events, [o for o in found if o.get('@type') == 'BreadcrumbList'], source)
     age = _age_limit(soup)

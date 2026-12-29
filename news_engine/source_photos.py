@@ -10,7 +10,7 @@ import requests
 from bs4 import BeautifulSoup
 from PIL import Image
 
-from .collect import Fetcher,structured
+from .collect import Fetcher,MAX_PICTURE_BYTES,structured
 from .domain import canonical,normalized,parse_date
 from .illustrations import clean_image
 from .security import public_url,contains_secret
@@ -35,7 +35,10 @@ MAX_ARTICLE_IMAGES=2
 PUBLISHED_RETENTION=timedelta(days=2)
 ACTIVE=('prepared','publishing','uncertain')
 ARCHIVE=re.compile(r'\b(?:ar[şs]iv\w*|temsili\w*|illustration\w*|ill[uü]strasyon\w*|stok|stock|yapay zek[aâ]\w*|ai generated)\b')
-CHROME=re.compile(r'logo|avatar|banner|reklam|placeholder|no-image',re.I)
+# Image generators name their own files (Seferihisar, 25 Dec 2026). A generated
+# picture is no photograph of the story, whoever publishes it.
+CHROME=re.compile(r'logo|avatar|banner|reklam|placeholder|no-image'
+                  r'|gemini[_-]generated[_-]image|chatgpt[_-]image|midjourney',re.I)
 RASTER=re.compile(r'\.(?:jpe?g|png|webp)$',re.I)
 # Ticket platforms name each session's own artwork in that session's schema.
 PROVIDER_ARTWORK=('ticketing','listed_sessions')
@@ -51,6 +54,21 @@ SCREENSHOT_NAME=re.compile(r'ekran-al[iı]nt[iı]s[iı]|ekran-g[oö]r[uü]nt[uü
 def screenshot_file(source,url):
     return ((source or {}).get('id') in SCREENSHOT_SOURCES
             and bool(SCREENSHOT_NAME.search(unquote(urlsplit(url).path.rsplit('/',1)[-1]))))
+
+
+def page_base(soup,final_url):
+    """The page's own <base>, when it stays on the page's host."""
+    node=soup.select_one('base[href]')
+    base=urljoin(final_url,node['href']) if node else final_url
+    return base if urlsplit(base).scheme=='https' and urlsplit(base).hostname==urlsplit(final_url).hostname else final_url
+
+
+def picture_url(base,value):
+    """An address on the page's own host written as http is read over https."""
+    url=urljoin(base,value);parts=urlsplit(url);host=urlsplit(base).hostname or ''
+    if parts.scheme=='http' and (parts.hostname or '').removeprefix('www.')==host.removeprefix('www.'):
+        return parts._replace(scheme='https',netloc=host).geturl()
+    return url
 
 
 class NoArticleImage(ValueError):
@@ -100,7 +118,7 @@ def candidate_urls(html,final_url,item,source):
              and (item.get('kind')!='event' or all(row.get(k)==item.get(k)
                   for k in ('location','status','time_known')))]
     if len(matches)!=1:raise ValueError('Article identity mismatch')
-    soup=BeautifulSoup(html,'html.parser')
+    soup=BeautifulSoup(html,'html.parser');base_url=page_base(soup,final_url)
     canonical_node=soup.select_one('link[rel="canonical"][href]')
     # 24 Dec 2026: DHA prints "file:///yerel-haberler/..." as its canonical.
     # A canonical that is no public web address names no other page; the
@@ -130,7 +148,7 @@ def candidate_urls(html,final_url,item,source):
         # already exact, so the page's own OpenGraph picture is this article's.
         declared=soup.select_one('meta[property="og:image"][content]')
         if not declared:raise NoArticleImage('No article photograph')
-        url=urljoin(final_url,declared['content'])
+        url=picture_url(base_url,declared['content'])
         if not approved_image_url(item['source_id'],item['url'],url) or CHROME.search(urlsplit(url).path):
             raise ValueError('No article image scope')
         return [url]
@@ -168,7 +186,7 @@ def candidate_urls(html,final_url,item,source):
                              if (m:=re.fullmatch(r'\s*(\S+)\s+(\d{2,4})w\s*', part)) and int(m[2])<=4096]
         for raw in raw_urls:
             if not isinstance(raw,str):continue
-            url=urljoin(final_url,raw)
+            url=picture_url(base_url,raw)
             if ARCHIVE.search(label) or CHROME.search(urlsplit(url).path):
                 continue
             link=node.find_parent('a',href=True)
@@ -188,7 +206,7 @@ def candidate_urls(html,final_url,item,source):
         return inline_images[:MAX_ARTICLE_IMAGES]
     primary=soup.select_one('meta[property="og:image"][content]')
     if primary:
-        url=urljoin(final_url,primary['content'])
+        url=picture_url(base_url,primary['content'])
         if url in images:return [url]
         # A WordPress featured img can be a resized derivative of the exact
         # OpenGraph file. Match the same host/path, never filename alone.
@@ -209,12 +227,27 @@ def candidate(html,final_url,item,source):
     return candidate_urls(html,final_url,item,source)[0]
 
 
+# A camera original is 12-50 megapixels; only a JPEG can be opened already reduced.
+PIXELS={'JPEG':60_000_000,'PNG':16_000_000,'WEBP':16_000_000}
+WORKING_PIXELS=4_000_000
+
+
+def reduced(raw):
+    """A large original as an upright 1600-pixel copy; the card uses 768 pixels."""
+    with Image.open(io.BytesIO(raw)) as image:
+        if image.width*image.height<=WORKING_PIXELS:return raw
+        image.draft('RGB',(1600,1600))
+        pixels=image.convert('RGB');pixels.thumbnail((1600,1600),Image.Resampling.LANCZOS)
+        target=io.BytesIO();pixels.save(target,format='JPEG',quality=93)
+    return target.getvalue()
+
+
 def cleaned_photo(raw, *, poster=False):
-    if len(raw)>2_000_000:raise ValueError('Oversized source photo')
+    if len(raw)>MAX_PICTURE_BYTES:raise ValueError('Oversized source photo')
     try:
         with Image.open(io.BytesIO(raw)) as image:
-            if (image.format not in ('JPEG','PNG','WEBP') or image.width*image.height>4_000_000
-                    or not ((image.width>=480 and image.height>=300 and max(image.size)>=640 and 0.5<=image.width/image.height<=2.6)
+            if (image.width*image.height>PIXELS.get(image.format,0)
+                    or not ((image.width>=480 and image.height>=300 and max(image.size)>=600 and 0.5<=image.width/image.height<=2.6)
                             or (poster and image.width>=480 and image.height>=640 and .5<=image.width/image.height<1.4))
                     or getattr(image,'n_frames',1)!=1 or image.getexif().get(274,1) not in (0,1)):
                 # EXIF 0 is undefined/no transform; decoded pixels stay upright.
@@ -224,7 +257,7 @@ def cleaned_photo(raw, *, poster=False):
                 raise ValueError('Unsupported source photo dimensions')
     except Image.DecompressionBombError:
         raise ValueError('Oversized source photo') from None
-    return clean_image(raw)
+    return clean_image(reduced(raw))
 
 
 def binding_reason(store,post,items,at):
@@ -256,7 +289,9 @@ class SourcePhotos:
         # Source-owned photos don't require a generation service credential.
         # An explicit false also keeps this path closed if generation is enabled.
         self.enabled=not demo and os.getenv('SOURCE_PHOTOS_ENABLED', os.getenv('ILLUSTRATIONS_ENABLED', 'false'))=='true'
-        self.sources={s['id']:s for s in sources if s.get('enabled') and s.get('trusted')
+        # A source added after the owner's 24 Dec permission is read, but lends no
+        # photograph until the owner has that publisher's permission too.
+        self.sources={s['id']:s for s in sources if s.get('enabled') and s.get('trusted') and not s.get('photos_pending_permission')
                       and (((s.get('kind') in ('html','rss') or reviewed_ticket_source(s)) and s.get('access')=='robots')
                            or (s.get('kind')=='instagram_api' and s.get('access')=='api'))}
         self.instagram_photos=instagram_photos or {}

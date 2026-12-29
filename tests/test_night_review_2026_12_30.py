@@ -1,0 +1,173 @@
+"""30 Dec 2026, owner: "tüm kodları baştan sona ... analiz et, eksik ve hataları düzelt".
+
+Found by reading every source live and comparing what was held with why.
+"""
+import json
+from datetime import datetime
+from pathlib import Path
+
+import pytest
+
+from isparta.readers import TZ, article
+from isparta.research import assess, reviewed_sources, undated_notice
+from isparta.runtime import adapt, sources_for_engine
+from isparta.scope_readers import listed_sessions
+from news_engine.city_features import remaining
+from news_engine.domain import local, sensitive
+from news_engine.editor import verify
+from news_engine.editorial_voice import neutral_body, neutral_terms, source_voice
+from news_engine.political import reason as political_reason
+from news_engine.source_photos import CHROME, SourcePhotos, picture_url
+from news_engine.store import Store
+
+CONFIG = json.loads(Path('config/research-sources.json').read_text(encoding='utf-8'))
+SOURCES = {s['id']: s for s in reviewed_sources(CONFIG)}
+ENGINE = {s['id']: s for s in sources_for_engine(CONFIG)}
+AT = datetime(2026, 12, 29, 22, tzinfo=TZ)
+
+
+@pytest.mark.parametrize('text,held', [
+    ('Üniversitenin Bilgisayar Mühendisliği Bölümü öğrencileri ödül aldı.', False),
+    ('Yeni yol, mahalleyi ikiye böldü.', False), ('Herkes bu imkândan istifade edebilecek.', False),
+    ('İddialı ekip sahaya çıktı.', False), ('Araştırma hücre ölümünü inceliyor.', False),
+    ('Kuruyemiş seçiminde tazeliğe dikkat edilmeli.', False),
+    ('Kazada bir kişi öldü.', True), ('Ölüm haberi ilçeyi üzdü.', True), ('Müdür istifa etti.', True),
+    ('İddiaları reddetti.', True), ('Yerel seçim takvimi açıklandı.', True)])
+def test_a_harmless_word_that_contains_a_sensitive_one_is_not_held(text, held):
+    assert sensitive({'title': 'Yerel haber', 'description': text}) is held
+
+
+def test_a_ceremonys_guest_list_is_not_politics_but_party_news_is():
+    ceremony = {'kind': 'news', 'title': '29 Ekim coşkuyla kutlandı', 'url': 'https://example.org/a',
+                'description': 'Törene Kaymakam, siyasi parti ilçe başkanları ve muhtarlar katıldı.'}
+    assert not sensitive(ceremony) and political_reason(ceremony) is None
+    talks = {**ceremony, 'title': 'Görüşme yapıldı', 'description': 'Siyasi parti temsilcileri ortak listeyi görüştü.'}
+    assert sensitive(talks) and political_reason(talks) == 'political_review_required'
+    headline = {**ceremony, 'title': 'Siyasi parti temsilcileri buluştu'}
+    assert sensitive(headline) and political_reason(headline) == 'political_review_required'
+
+
+@pytest.mark.parametrize('text,neutral', [
+    ('Hasta yakınlarımıza ve sağlık çalışanlarımıza bilgi verildi.', 'Hasta yakınlarına ve sağlık çalışanlarına bilgi verildi.'),
+    ('Öğrencilerimizin başarısı', 'Öğrencilerin başarısı'), ('ÖĞRENCİLERİMİZİN BAŞARISI', 'ÖĞRENCİLERİN BAŞARISI'),
+    ('Tüm vatandaşlarımıza duyurulur', 'Tüm vatandaşlara duyurulur'),
+    ('İlçemizde kar yağışı', 'İlçede kar yağışı')])
+def test_institutional_possessives_become_neutral_turkish(text, neutral):
+    assert neutral_terms(text) == neutral and not source_voice(neutral_terms(text))
+
+
+@pytest.mark.parametrize('text', ['Hepimiz biriz.', 'Öğrencilerle buluştuk.', 'Kermeste emeğimiz var.'])
+def test_a_first_person_claim_is_still_the_sources_voice(text):
+    assert source_voice(neutral_terms(text))
+
+
+def test_a_quotation_cut_by_the_excerpt_is_still_a_quotation():
+    cut = 'Başkan projeyi anlattı. Başkan, “Bu projeyi hep birlikte tamamlayacağız, şehrimize…'
+    assert not source_voice(cut) and 'Kaynak açıklamasında' not in neutral_body(cut)
+    # An opening mark that is never closed in a complete text hides nothing.
+    assert source_voice('Başkan “projeyi anlattı. Biz de katıldık.')
+
+
+def test_a_ticketed_plays_plot_is_fiction():
+    play = {'kind': 'event', 'category': 'theatre', 'title': 'Suç ve Ceza', 'description': 'Bir cinayetin ardından mahkeme.',
+            'url': 'https://biletinial.com/tr-tr/tiyatro/suc-ve-ceza'}
+    assert not sensitive(play)
+    assert sensitive({**play, 'url': 'https://example.org/oyun'}) and sensitive({**play, 'kind': 'news'})
+
+
+def test_the_panel_counts_the_city_series_entries_left(tmp_path):
+    store = Store(tmp_path / 's.sqlite')
+    try:
+        bank = {'entries': [{'id': 'a-1', 'format': 'feed'}, {'id': 'b-1', 'format': 'story'}, {'id': 'b-2', 'format': 'story'}]}
+        assert remaining(store, bank) == {'feed': 1, 'story': 2}
+        store.db.execute("INSERT INTO city_features VALUES('b-1','story','2026-12-14','published','2026-12-14T20:30:00+03:00','1','2')")
+        assert remaining(store, bank) == {'feed': 1, 'story': 1}
+    finally:
+        store.close()
+
+
+def davraz(title, body, section='Isparta'):
+    html = f'''<html><head><meta property="article:published_time" content="2026-12-29T10:54:00+03:00">
+<script type="application/ld+json">{{"@type":"NewsArticle","articleSection":"{section}"}}</script></head>
+<body><h1>{title}</h1><div class="detay"><p>{body}</p></div></body></html>'''
+    return assess(article(html, 'https://www.davrazhaber.com.tr/haber-yaya-gecidi-1.html', SOURCES['davrazhaber']), AT, [])
+
+
+STREET = 'Cumhuriyet Caddesi’ne kurulan ışıklı yaya geçidi sistemi yayaların güvenliğini artırmak için hizmete alındı.'
+
+
+def test_a_local_papers_own_section_proves_a_street_story_end_to_end():
+    item = davraz('Işıklı yaya geçidi kuruldu', STREET)
+    assert item['holds'] == [] and item['publisher_locality'] is True
+    assert verify(adapt(item), ENGINE['davrazhaber'], AT) is None
+
+
+@pytest.mark.parametrize('body,section', [
+    (STREET, 'Gündem'), (STREET + ' Benzeri Konya’da da var.', 'Isparta'),
+    (STREET + ' Türkiye genelinde yaygınlaşıyor.', 'Isparta'), (STREET + ' Bakanlık duyurdu.', 'Isparta')])
+def test_the_section_label_alone_never_covers_another_place_or_a_national_story(body, section):
+    assert 'Isparta_locality_unconfirmed' in davraz('Işıklı yaya geçidi kuruldu', body, section)['holds']
+
+
+def test_the_citys_own_institutions_are_local_unless_the_story_is_elsewhere():
+    assert local('YÖK’ün 2026 Raporunda SDÜ’den Türkiye Birinciliği') and local('Davraz’da kar kalınlığı')
+    assert davraz('SDÜ 8 alanda ilk 20’de', 'SDÜ sekiz alanda Türkiye’nin ilk yirmi üniversitesi arasına girdi.', 'Gündem')['holds'] == []
+    assert 'Isparta_locality_unconfirmed' in davraz('SDÜ ödül aldı', 'SDÜ öğrencileri Ankara’da düzenlenen yarışmada derece aldı.', 'Gündem')['holds']
+
+
+@pytest.mark.parametrize('title,body,held', [
+    ('SDÜ ile iş birliği protokolü', 'Protokol imzalandı; geçen yıl atölyeler düzenlenmişti.', False),
+    ('Öğrenciler etkinlikte buluştu', 'Program sona erdi.', True),
+    ('SDÜ ile iş birliği protokolü', 'Atölyeler ocak ayında düzenlenecek.', True),
+    ('Yeni hizmet', 'Başvurular ay sonuna kadar alınıyor.', True)])
+def test_a_past_report_that_mentions_an_event_is_not_an_undated_notice(title, body, held):
+    assert undated_notice(title, body) is held
+
+
+def test_a_long_tour_keeps_only_its_isparta_session():
+    def event(n, city):
+        return {'@type': 'Event', 'name': 'Kuyucaklı Yusuf', 'startDate': f'2027-01-{n % 28 + 1:02d}T19:00:00+03:00',
+                'eventStatus': 'EventScheduled', 'location': {'name': 'Salon', 'address': {'addressRegion': city}}}
+    events = [event(n, 'İzmir') for n in range(45)] + [event(16, 'Isparta')]
+    html = '<h1>Kuyucaklı Yusuf</h1><script type="application/ld+json">' + json.dumps(events) + '</script>'
+    found = listed_sessions(html, 'https://biletinial.com/tr-tr/tiyatro/kuyucakli-yusuf-sirius', SOURCES['biletinial-isparta-sahne'])
+    assert [i['start'][:10] for i in found] == ['2027-01-17']
+
+
+NEW = ('ispartamanset', 'yalvachaber', 'yenisarbademli-belediye')
+
+
+def test_new_sources_are_read_but_lend_no_photograph_before_their_permission(tmp_path, monkeypatch):
+    monkeypatch.setenv('SOURCE_PHOTOS_ENABLED', 'true')
+    assert all(SOURCES[sid]['photos_pending_permission'] is True for sid in NEW)
+    assert not ENGINE['ispartamanset']['reviewed_local_scope'] and not ENGINE['yalvachaber']['reviewed_local_scope']
+    store = Store(tmp_path / 's.sqlite')
+    try:
+        photos = SourcePhotos(store, AT, tmp_path, list(ENGINE.values()))
+        assert not set(NEW) & set(photos.sources) and 'kanal32' in photos.sources
+    finally:
+        store.close()
+
+
+def test_generated_pictures_are_skipped_and_own_http_addresses_read_over_https():
+    assert CHROME.search('/uploads/Gemini_Generated_Image_x.png') and not CHROME.search('/uploads/yaya-gecidi.jpg')
+    page = 'https://www.ispartamanset.com/haber'
+    assert picture_url(page, 'http://ispartamanset.com/uploads/a.webp') == 'https://www.ispartamanset.com/uploads/a.webp'
+    assert picture_url(page, 'http://example.org/a.webp') == 'http://example.org/a.webp'
+
+
+def test_the_municipalitys_page_without_paragraph_tags_still_has_its_text():
+    assert SOURCES['isparta-belediye']['body_text_fallback'] is True
+
+
+def test_a_camera_original_is_reduced_instead_of_refused():
+    import io
+    from PIL import Image
+    from news_engine.collect import MAX_BYTES, MAX_PICTURE_BYTES
+    from news_engine.source_photos import cleaned_photo
+    assert MAX_BYTES == 2_000_000 < 8_093_500 < MAX_PICTURE_BYTES
+    raw = io.BytesIO()
+    Image.effect_noise((4800, 3200), 60).convert('RGB').save(raw, format='JPEG', quality=80)
+    assert len(raw.getvalue()) > MAX_BYTES
+    with Image.open(io.BytesIO(cleaned_photo(raw.getvalue()))) as image:
+        assert image.size == (768, 512) and image.format == 'JPEG' and not image.getexif()

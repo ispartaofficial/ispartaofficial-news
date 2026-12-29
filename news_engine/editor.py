@@ -8,7 +8,7 @@ from urllib.parse import urlsplit
 
 import requests
 
-from .domain import CATEGORIES, SENSITIVE, canonical, local, normalized, parse_date
+from .domain import CATEGORIES, canonical, local, normalized, parse_date, sensitive
 from .security import contains_secret, public_url
 from .timeliness import service_validity_reason, undated_event_invitation
 from .quality import news_quality_reason
@@ -63,7 +63,7 @@ def verify(item: dict, source: dict, at: datetime) -> str | None:
     if (not local(item["title"] + " " + item.get("description", "") + " " + (item.get("location") or ""))
             and not source.get('reviewed_local_scope') and not locally_proven(item)):
         return "not_local"
-    if SENSITIVE.search(item["title"] + " " + item.get("description", "")):
+    if sensitive(item):
         return "human_review_required"
     if item["kind"] == "news":
         if reason := news_quality_reason(item):
