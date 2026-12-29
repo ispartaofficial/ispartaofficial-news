@@ -11,6 +11,7 @@ import pytest
 
 from news_engine.domain import parse_date
 from news_engine.media_caption import photo_credit_caption
+from news_engine.quality import publication_copy_reason
 from news_engine.schedule import queue_item
 from news_engine.store import Store
 from news_engine.visual_gate import review, valid_review
@@ -67,3 +68,28 @@ def test_a_changed_text_still_invalidates_the_review(card):
     queue_item(store, {**item, 'description': 'Ekipler bugün bütün yolları ulaşıma açtı.'}, 'news', AT, AT)
     fresh = store.posts()[0]
     assert '\nFotoğraf: Örnek Haber' in fresh['caption'] and not valid_review(fresh)
+
+
+def test_a_concert_or_theatre_card_with_a_credited_poster_can_be_published(tmp_path):
+    """29 Dec 2026: "Fotoğraf: Biletinial" read as a changed event, so seven concert
+    and theatre cards were held as `event_metadata_stale` and the job failed."""
+    url = 'https://biletinial.com/tr-tr/muzik/ornek-konseri'
+    with closing(Store(tmp_path / 'state.sqlite')) as store:
+        store.upsert({'kind': 'event', 'category': 'concert', 'source_id': 'biletinial-isparta',
+                      'source_name': 'Biletinial Isparta konserleri', 'url': url, 'identity': url, 'sources': [url],
+                      'title': 'Örnek Konseri', 'description': 'Sanatçı sevilen şarkılarını seslendirecek.',
+                      'start': '2027-01-17T21:00:00+03:00', 'end': '2027-01-17T23:00:00+03:00', 'time_known': True,
+                      'location': 'Örnek Sahne · Isparta', 'organizer': 'Örnek Organizasyon', 'price': '1000.0',
+                      'currency': 'TRY', 'price_basis': 'listed_session_price_subject_to_ticket_conditions',
+                      'audience_kind': 'ticketed', 'participation': 'Yaş sınırı 18+.', 'status': 'scheduled'}, AT.isoformat())
+        item = store.items()[0]
+        queue_item(store, item, 'announcement', AT, AT)
+        post, items = store.posts()[0], {item['id']: item}
+        assert publication_copy_reason(post, items) is None
+        credited = photo_credit_caption(post['caption'], 'Biletinial')
+        assert '\nFotoğraf: Biletinial' in credited
+        assert publication_copy_reason({**post, 'caption': credited}, items) is None
+        # A real change in the event is still caught.
+        for changed in ({'caption': credited.replace('1000 TL', '900 TL')},
+                        {'caption': credited, 'slides': [{'title': post['title'], 'body': '18.01.2027 · 21:00'}]}):
+            assert publication_copy_reason({**post, **changed}, items) == 'event_metadata_stale'
