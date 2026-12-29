@@ -206,7 +206,7 @@ def ingest(store, collection, sources, at):
 
 def pending_news(store, at):
     """Unpublished stories to read again by address, newest first per source."""
-    waiting = {p['item_id'] for p in store.posts() if p['kind'] == 'news' and not p.get('publish_format')
+    waiting = {p.get('item_id') for p in store.posts() if p['kind'] == 'news' and not p.get('publish_format')
                and p['status'] in ('prepared', 'blocked_source')}
     recent = []
     for item in store.items('news'):
@@ -223,7 +223,9 @@ def pending_news(store, at):
 
 def pending_events(store, at):
     """Upcoming shows with an unpublished card, soonest first per source."""
-    waiting = {p['item_id'] for p in store.posts() if p['status'] in ('prepared', 'blocked_source')}
+    # A digest ("Isparta ve Çevresinde Bu Hafta") names several items and has no
+    # item_id of its own: a waiting one stopped every run on 30 Dec 2026.
+    waiting = {p.get('item_id') for p in store.posts() if p['status'] in ('prepared', 'blocked_source')}
     upcoming = [(start, item) for item in store.items('event') if item['id'] in waiting
                 and (start := parse_date(item.get('start'))) and start > at]
     pending = {}

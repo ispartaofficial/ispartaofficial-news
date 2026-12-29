@@ -8,7 +8,7 @@ import json
 import pytest
 
 from isparta.research import LISTED_SESSION_CAP, collect_sources, reviewed_sources
-from isparta.runtime import PENDING_EVENT_CAP, ingest, pending_events, sources_for_engine
+from isparta.runtime import PENDING_EVENT_CAP, ingest, pending_events, pending_news, sources_for_engine
 from news_engine.domain import parse_date
 from news_engine.schedule import prepare
 from news_engine.store import Store
@@ -90,3 +90,16 @@ def test_a_show_that_left_the_listing_is_still_held(turn):
     assert BASE + gone not in site.reads
     held = [i for i in store.items('event') if i['verification_holds'] == ['not_reobserved_current_run']]
     assert [i['url'] for i in held] == [BASE + gone]
+
+
+def test_a_waiting_weekly_digest_does_not_stop_the_next_run(turn):
+    # 30 Dec 2026, run 52616962864: KeyError 'item_id' while the digest waited.
+    run, store = turn
+    site = Site(5)
+    run(site, AT)
+    with store.db:
+        store.db.execute(
+            'INSERT INTO posts(id,item_id,revision,kind,due_at,status,payload) VALUES(?,?,?,?,?,?,?)',
+            ('d' * 24, None, 1, 'weekly', AT.isoformat(), 'prepared', '{"kind":"weekly","title":"Isparta ve Çevresinde Bu Hafta"}'))
+    assert len(pending_events(store, AT)[STAGE['id']]) == 5
+    assert pending_news(store, AT) == {}
