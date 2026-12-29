@@ -13,6 +13,7 @@ import hashlib
 import json
 from pathlib import Path
 import re
+import sys
 
 from urllib.parse import urlsplit
 
@@ -29,8 +30,10 @@ ROOT = Path(__file__).resolve().parents[1]
 # hour or two; reviewed sources may opt into a wider, still bounded window.
 ARTICLE_LINK_CAP = 12
 # An event outside the run's reads loses its "reobserved" status, so a city's
-# whole short listing is read instead of rotating through it.
-LISTED_SESSION_CAP = 14
+# whole short listing is read instead of rotating through it. 29 Dec 2026: the
+# theatre listing grew to 29 shows; reading 14 of them in turn blocked the
+# waiting cards of the others every two hours, so the bound is now 40.
+LISTED_SESSION_CAP = 40
 # Bomba32 prints paid pieces with no section label (29 Oct: a developer's "yeni
 # adresi" text ran as news). One such phrase occurs in real reporting; three
 # different ones in a story mean a sales text, which waits for review.
@@ -288,6 +291,13 @@ def collect_sources(config_path, *, at=None, fetcher=None, pending=None, backoff
                          else listing_entries(body,listing_source,at,limit))
                 if not entries and row.get('note')!='current_year_archive_not_published':
                     raise ValueError('reviewed_source_entries_missing')
+                if source['reader']=='listed_sessions':
+                    # A longer listing is read in turns, but a show whose card is
+                    # waiting is read in every run while it is still listed.
+                    chosen={entry['url'] for entry in entries}
+                    waiting=set((pending or {}).get(source['id'],[]))-chosen
+                    if waiting:
+                        entries+=[e for e in listing_entries(body,listing_source,at,sys.maxsize) if e['url'] in waiting]
                 for entry in entries:
                     try:
                         page,detail_url=fetcher.get(entry['url'])
