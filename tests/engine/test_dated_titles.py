@@ -17,7 +17,7 @@ def day_news(at, title, **changes):
 
 @pytest.mark.parametrize('title', [
     "Isparta'da Atatürk anısına 10 Ekim'de sirenler çalacak",
-    'Yeni Parti Isparta’dan 10 Ekim anma mesajı',
+    'Isparta Belediyesi’nden 10 Ekim anma mesajı',
     'İL BAŞKANINDAN 10 EKİM MESAJI',
     '10 Ekimde pazar yeri taşınacak',
 ])
@@ -48,7 +48,7 @@ def test_named_day_across_the_new_year_uses_the_nearest_year(at):
 
 
 def test_prepared_post_of_a_passed_day_expires(store, at):
-    item = day_news(at, 'Yeni Parti Isparta’dan 10 Ekim anma mesajı')
+    item = day_news(at, 'Isparta Belediyesi’nden 10 Ekim anma mesajı')
     key, _ = store.upsert(item, at.isoformat())
     prepare(store, at)
     news = [post for post in store.posts() if post['item_id'] == key and post['kind'] == 'news']
