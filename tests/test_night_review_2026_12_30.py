@@ -15,7 +15,7 @@ from isparta.scope_readers import listed_sessions
 from news_engine.city_features import remaining
 from news_engine.domain import local, sensitive
 from news_engine.editor import verify
-from news_engine.editorial_voice import neutral_body, neutral_terms, source_voice
+from news_engine.editorial_voice import neutral_body, neutral_terms, neutral_title, source_voice, without_subheadings
 from news_engine.political import reason as political_reason
 from news_engine.source_photos import CHROME, SourcePhotos, picture_url
 from news_engine.store import Store
@@ -171,3 +171,37 @@ def test_a_camera_original_is_reduced_instead_of_refused():
     assert len(raw.getvalue()) > MAX_BYTES
     with Image.open(io.BytesIO(cleaned_photo(raw.getvalue()))) as image:
         assert image.size == (768, 512) and image.format == 'JPEG' and not image.getexif()
+
+
+# 30 Dec 2026: real stored stories of both cities.
+@pytest.mark.parametrize('text,expected', [
+    ('SDÜ dikkat çekti. DEZAVANTAJLI GRUPLARA YÖNELİK FAALİYETLERDE TÜRKİYE BİRİNCİSİ SDÜ, dezavantajlı gruplara ulaştı.',
+     'SDÜ dikkat çekti. SDÜ, dezavantajlı gruplara ulaştı.'),
+    ('Dikkatli olunması istendi. SÜRÜCÜLERİN TEDBİRLİ OLMASI İSTENDİ Özellikle Antalya yönünde hız düşürülmeli.',
+     'Dikkatli olunması istendi. Özellikle Antalya yönünde hız düşürülmeli.'),
+    ('Şampiyon oldular. FİNALLERDE RAKİPLERİNE ŞANS TANIMADILAR 65 kilo finalinde Cansu Aksoy kazandı.',
+     'Şampiyon oldular. 65 kilo finalinde Cansu Aksoy kazandı.'),
+    ('Fuar gezildi. ÇİFTÇİLERLE TEK TEK İLGİLENDİ IYAŞ Tarım Genel Müdürü konuştu.',
+     'Fuar gezildi. IYAŞ Tarım Genel Müdürü konuştu.')])
+def test_page_subheading_leaves_the_prose(text, expected):
+    assert neutral_body(text) == expected
+
+
+@pytest.mark.parametrize('text', [
+    'Ziyaret yapıldı. KARŞILIKLI SAYGI VE DİYALOG VURGUSU HİZMET-İŞ Sendikası Başkanı konuştu.',
+    'Şenlik sona erdi. ÇİFTÇİLERLE TEK TEK İLGİLENDİ XYZ Tarım bölümü sorumlusu konuştu.',
+    'Fuar duyuruldu. FUAR İÇİN GERİ SAYIM BAŞLADI 23, 24 ve 25 Ekim 2026 günlerinde açık.',
+    'Sergi açıldı. ANADOLU KÜLTÜR VE SANAT EVİ kapılarını açtı.',
+    'Konuk belli oldu. PROF. DR. AYŞE YILMAZ Isparta’da konuşacak.',
+    'Pankartta “Yeter. ARTIK BU YOL HEMEN YAPILSIN Diyoruz” yazdı.',
+    'Aranıyor. GÖREN, BULAN OLURSA ACİLEN **Numaraya ulaşsın.'])
+def test_uncertain_capitals_are_left_as_written(text):
+    assert without_subheadings(text) == text
+
+
+def test_a_demand_in_a_headline_is_shown_as_the_source_s_words():
+    title = 'CUMHURİYET CADDESİ’NİN YENİLENEN YÜZÜ BİNA CEPHELERİYLE TAMAMLANMALIDIR'
+    assert neutral_title(title) == 'Kaynak başlığı: “' + title + '”'
+    for plain in ('Başkan: Erişim engellenmeli', '“Perakende Yasası Artık Çıkarılmalı”', 'Yeni okulun temeli',
+                  'Isparta’nın yeni ilçe adayı Elmalı', 'Cumhuriyet Caddesi yenilendi'):
+        assert neutral_title(plain) == plain
