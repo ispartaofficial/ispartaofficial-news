@@ -109,3 +109,21 @@ Sahip'in sözleri: "İzin aldım dha dan sorun yok. Isparta ve Seferihisar için
 **Aynı haber tek gönderi.** Bir ajans haberi farklı başlıklarla birkaç siteden gelebilir. Bir kopyası yayımlandıysa diğerleri `duplicate_story` ile bekler (`same_story.same_report`): fotoğraf eşleştirmesindeki nadir kelime ölçütüne ek olarak bir metnin kelimelerinin en az %75'i ötekinde bulunmalıdır. 24 Aralık durumundaki 930 Isparta ve 392 Seferihisar haberinde bu eşikte farklı olay çifti çıkmadı. Bu oran, yerel bir sitenin kendi cümleleriyle yazdığı haberi yakalamaz; onu aşağıdaki kural yakalar.
 
 **Başka kaynağın kendi cümleleri (25 Aralık).** Kelime oranı, aynı olayı kendi cümleleriyle anlatan ikinci kaynağı göremez. `same_story.retold` her kelimeyi fabrikanın bütün haber geçmişinde ne kadar nadir geçtiğine göre tartar; isim, rakam ve yer adı ağır, gündelik kelime hafiftir. İki yol vardır: (1) iki metnin ağırlıklı benzerliği en az 0,50 ve aralarında en çok 48 saat; (2) kısa/kesik metinler için en çok 12 saat, ortak kelime ağırlığı en az %40 ve iki başlığın da öteki metinde karşılığı (en az %45, biri en az %60). Farklı kaynak şarttır. Şunlar ayrı kalır: bir günü kutlayan iki ayrı mesaj, farklı tarih veren iki uygulama, farklı büyüklükte iki deprem, bir etkinliğin duyurusu ile 48 saatten sonraki açılışı. 25 Aralık durumunda 72 saat içindeki bütün farklı kaynak çiftleri ölçüldü: Isparta'da 964 haberde 76, Seferihisar'da 405 haberde 43 yeni çift bulundu; başlıkların hepsi, şüpheli çiftlerin metinleri de okundu, iki ayrı olayı birleştiren çift görülmedi. 48 saat içinde farklı olayların en yakını 0,45'tir (korsan taşımacılıkta iki ayrı günün haberi); eşikle arası dardır. Kitap fuarının duyurusu ile açılışı 0,49'dur ve 55 saat arayla ayrı kalır. Bağ en çok bir ara kopya üzerinden ve en çok bir "kendi cümleleri" halkasıyla kurulur. Yayımlanmamış bir haber hiçbir kopyayı bekletmez.
+
+## 30 Aralık 2026 gece denetimi
+
+Bütün kaynaklar canlı okundu ve tutulan her kaydın nedeni incelendi. Kayıtlı 1.046 haberin hiçbirinde "bölüm" kelimesi geçmiyordu.
+
+**Kelime denetimi.** "Ölüm" kelimesi "bölüm" içinde, "öldü" "böldü" içinde, "istifa" "istifade" içinde eşleşmez. "Hücre ölümü", "ürün/kuruyemiş/meslek seçimi" gibi incelenmiş zararsız kalıplar yalnız metinde çıkarılır; başlık her zaman olduğu gibi denetlenir. Resmî tören haberindeki "siyasi parti temsilcileri" ifadesi, metinde kaymakam, garnizon, daire amiri, muhtar, çelenk gibi tören kanıtı varsa siyasi haber sayılmaz. Bilet platformundaki tiyatro, konser ve sinema etkinliğinin konu metni kurgudur; hassas haber gibi tutulmaz.
+
+**Kurum ağzı.** "Hastalarımıza", "öğrencilerimizin", "Valimiz", "Kaymakamımız" gibi iyelikler nötr Türkçeye çevrilir (`editorial_voice.py`). Birinci kişi yüklemi ("düzenledik") haberi yine bekletir. Kısaltılan metin bir alıntının ortasında bitiyorsa açık kalan tırnak alıntı sayılır.
+
+**Yerellik.** SDÜ, ISUBÜ, Süleyman Demirel Üniversitesi, Davraz ve Isparta32Spor tek başına yerellik kanıtıdır; metin başka bir ili anıyorsa sayılmaz. Yayıncının habere kendi verdiği "Isparta" bölüm etiketi de kanıttır, ancak metin başka il veya ulusal konu (Türkiye geneli, bakanlık, katalog) içermiyorsa.
+
+**Tarihsiz duyuru.** Metninde yalnız geçmiş bir etkinlikten söz eden haber duyuru sayılmaz. Başlıkta etkinlik kelimesi, herhangi bir hizmet kelimesi (kesinti, başvuru, ihale, uyarı) veya geleceğe dönük ifade varsa haber eskisi gibi bekler.
+
+**Yeni kaynaklar** (`members`; 40 kayıt sınırı değişmedi): Isparta Manşet, Yalvaç Haber, Yenişarbademli Belediyesi. Üçü de robots.txt'ye uyar (belediyede dosya yok, 404). `photos_pending_permission`: Sahip'in 24 Aralık fotoğraf izni o günkü kaynakları kapsar; bu üçünün fotoğrafı izin bildirilene kadar kullanılmaz.
+
+**Bakılıp eklenmeyenler:** Isparta Gündem (son haber Nisan 2026), Isparta Son Haber (Aralık 2023), Eğirdir Haber (yalnız ulusal içerik), Isparta Haber (yanıt yok), Şarkikaraağaç Belediyesi (haber sayfasında tarih yok).
+
+Panelde kaynak başına `latest_published_at` artık doludur: açılan ama haftalardır yeni haber koymayan sayfa ayırt edilir.

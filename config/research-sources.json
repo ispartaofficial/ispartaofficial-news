@@ -117,7 +117,35 @@
       "title_selector": "h1",
       "body_selector": ".icerik-detay-govde",
       "date_selector": "meta[property='article:published_time']",
-      "max_details": 12
+      "max_details": 12,
+      "members": [
+        {
+          "id": "ispartamanset",
+          "name": "Isparta Manşet",
+          "url": "https://www.ispartamanset.com/",
+          "link_selector": "a[href]",
+          "detail_path": "/[a-z0-9]+(?:-[a-z0-9]+){3,}",
+          "title_selector": "h1",
+          "body_selector": "#article-text",
+          "date_selector": "meta[property='article:published_time']",
+          "max_details": 12,
+          "photos_pending_permission": true,
+          "note": "30 Aralık 2026: Sahip'in \"başka kaynaklar araştırıp ekle\" isteğiyle eklendi. Fotoğraf izni henüz bildirilmedi; izin gelene kadar fotoğrafı kullanılmaz."
+        },
+        {
+          "id": "yalvachaber",
+          "name": "Yalvaç Haber",
+          "url": "https://yalvachaber.com/",
+          "link_selector": "a[href]",
+          "detail_path": "/haber/[a-z0-9-]+-\\d+",
+          "title_selector": "h1.article-title",
+          "body_selector": ".article-body",
+          "date_selector": "meta[property='article:published_time']",
+          "max_details": 8,
+          "photos_pending_permission": true,
+          "note": "30 Aralık 2026: aynı istekle eklendi. Fotoğraf izni henüz bildirilmedi."
+        }
+      ]
     },
     {
       "id": "ajans32",
@@ -199,7 +227,8 @@
       "body_selector": ".icerik",
       "date_selector": "meta[name=datePublished]",
       "max_details": 4,
-      "jurisdiction": "Isparta"
+      "jurisdiction": "Isparta",
+      "body_text_fallback": true
     },
     {
       "id": "sdu-sks",
@@ -796,6 +825,30 @@
         {
           "kind": "news",
           "selector": "h3 a[href]"
+        }
+      ],
+      "members": [
+        {
+          "id": "yenisarbademli-belediye",
+          "name": "Yenişarbademli Belediyesi",
+          "url": "https://yenisarbademli.bel.tr/",
+          "district": "Yenişarbademli",
+          "identity_selector": "footer",
+          "identity_pattern": "Yenişarbademli Belediyesi",
+          "detail_path": "/haber/[a-z0-9-]+\\.html",
+          "title_selector": "title",
+          "body_selector": ".innerPageNewsDetail",
+          "date_selector": ".innerPageNewsDetail .meta-date",
+          "allow_missing_robots": true,
+          "max_details": 3,
+          "photos_pending_permission": true,
+          "feeds": [
+            {
+              "kind": "news",
+              "selector": ".swiper-slide > a[href*='haber/'][href$='.html']"
+            }
+          ],
+          "note": "30 Aralık 2026: aynı istekle eklendi; robots.txt yok (404). Fotoğraf izni henüz bildirilmedi."
         }
       ]
     },

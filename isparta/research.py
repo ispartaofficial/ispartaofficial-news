@@ -17,9 +17,10 @@ import sys
 
 from urllib.parse import urlsplit
 
+from news_engine.domain import HARMLESS, LOCAL_NAMES, SHOW_CATEGORIES, without_guest_list
 from .fetch import Fetcher, error_code, transient
 from .outage_reader import aedas_outages
-from .readers import DISTRICTS, OUTSIDE, TZ, article, isubu, news_links, norm, sdu, timestamp
+from .readers import DISTRICTS, NATIONAL, OTHER_PROVINCE, OUTSIDE, TZ, article, isubu, news_links, norm, sdu, timestamp
 from .scope_readers import (archive_article, campus_notice, correlate_campus, culture_items,
                            culture_year_link, listed_sessions, listing_entries, ticket_sessions)
 from .district_readers import (campus_portal, club_directory, official_article,
@@ -129,9 +130,39 @@ def first_listing(fetcher, source, at):
 
 def local_news(value):
     n = norm(value)
+    # The university's own event in another city is that city's story.
+    if re.search(LOCAL_NAMES, n) and not OTHER_PROVINCE.search(n):
+        return True
     # Aksu and Gönen are ambiguous elsewhere in Türkiye; never accept them alone.
     words = ('isparta',) + tuple(norm(x) for x in DISTRICTS)
     return any(re.search(r'\b' + re.escape(w) + r'(?:\b|li\b|da\b|de\b)', n) for w in words)
+
+
+
+def publisher_locality(item, combined):
+    """The paper's own "Isparta" section, for a story that names no other place."""
+    return (item.get('section_locality') is True and not OTHER_PROVINCE.search(combined)
+            and not NATIONAL.search(combined))
+
+
+EVENT_WORD = re.compile(r'\b(?:konser|festival|tiyatro|kermes|etkinlik|atölye|workshop)\w*\b')
+NOTICE_WORD = re.compile(r'\b(?:kesinti|uyari|firtina|meteoroloji|başvuru|basvuru|son tarih|ihale)\w*\b')
+FORWARD = re.compile(r'\b\w{2,}(?:acak|ecek)\w*\b|\b(?:bekliyor\w*|bekleniyor|davetli\w*|bilet\w*|rezervasyon\w*|kayit\w*'
+                     r'|son gün|başliyor|başlayacak|yarin|sürüyor|devam ed\w*|katilabilir\w*|geliyor)\b')
+
+
+def undated_notice(title, body):
+    """An invitation or service notice whose own date nobody has checked.
+
+    A past report that only mentions an event ("öğrenciler etkinlikte buluştu")
+    announces nothing, so a word in its text no longer holds it (29 Dec 2026).
+    A headline with such a word, any service word and any forward-looking
+    sentence still do; the engine's own invitation check follows as before.
+    """
+    title, body = norm(title), norm(body)
+    if EVENT_WORD.search(title) or NOTICE_WORD.search(title) or NOTICE_WORD.search(body):
+        return True
+    return bool(EVENT_WORD.search(body) and FORWARD.search(title + ' ' + body))
 
 
 def local_venue(location, source_id, venues):
@@ -146,13 +177,16 @@ def local_venue(location, source_id, venues):
 def assess(item, at, venues):
     reasons = list(item.get('parser_holds', []))
     combined = norm(item['title'] + ' ' + item['description'])
-    if re.search(r'\b(?:kaybettiklerimiz|cenaze\w*|defin\w*|taziye\w*|vefat\w*|şehit\w*)\b', combined):
+    # A play's plot is fiction: "Suç ve Ceza" and "Romeo & Juliet" are shows.
+    show = item['kind'] == 'event' and item.get('source_event_category') in SHOW_CATEGORIES
+    plain = norm(item['title'] + ' ' + HARMLESS.sub(' ', without_guest_list(item['description'])))
+    if not show and re.search(r'\b(?:kaybettiklerimiz|cenaze\w*|defin\w*|taziye\w*|vefat\w*|şehit\w*)\b', plain):
         reasons.append('sensitive_claim_requires_review')
     if not item['title'] or len(item['description']) < 30:
         reasons.append('insufficient_source_text')
     if re.search(r'\b(?:iptal|ertelendi|ertelenmiştir|ertelenmistir|vazgeçildi)\b', combined):
         reasons.append('cancelled_or_postponed_requires_review')
-    if re.search(r'\b(?:cinayet\w*|intihar\w*|tutuk\w*|gözalt\w*|yarali\w*|hayatini kaybet\w*|ölüm\w*|iddia\w*|tecavüz\w*|istismar\w*|deprem\w*|sel felaketi|seçim\w*|siyasi|ak parti|chp|mhp)\b', combined):
+    if not show and re.search(r'\b(?:cinayet\w*|intihar\w*|tutuk\w*|gözalt\w*|yarali\w*|hayatini kaybet\w*|ölüm(?!süz)\w*|iddia(?!li)\w*|tecavüz\w*|istismar\w*|deprem\w*|sel felaketi|seçim\w*|siyasi|ak parti|chp|mhp)\b', plain):
         reasons.append('sensitive_claim_requires_review')
     if item['kind'] == 'news':
         if sum(phrase in combined for phrase in SALES_PHRASES) >= SALES_THRESHOLD:
@@ -167,10 +201,13 @@ def assess(item, at, venues):
         elif at - when > timedelta(hours=48):
             reasons.append('news_older_than_48h')
         if not local_news(combined) and not official_locality(item, combined):
-            reasons.append('Isparta_locality_unconfirmed')
+            if publisher_locality(item, combined):
+                item['publisher_locality'] = True
+            else:
+                reasons.append('Isparta_locality_unconfirmed')
         # A freshly uploaded old notice must not become a fresh service alert.
         # These need a separate event/service validity reader before drafting.
-        if re.search(r'\b(?:konser|festival|tiyatro|kermes|etkinlik|atölye|workshop|kesinti|uyari|firtina|meteoroloji|başvuru|basvuru|son tarih|ihale)\w*\b', combined):
+        if undated_notice(item['title'], item['description']):
             reasons.append('event_or_notice_validity_requires_review')
     else:
         start, end = timestamp(item.get('start')), timestamp(item.get('end'))
@@ -360,6 +397,10 @@ def collect_sources(config_path, *, at=None, fetcher=None, pending=None, backoff
         source_items=[i for i in items if i['source_id']==row['id']]
         row['eligible_for_drafting']=sum(i['eligible_for_drafting'] for i in source_items)
         row['held_items']=sum(not i['eligible_for_drafting'] for i in source_items)
+        # The newest story each page shows: a page that opens but has printed
+        # nothing for weeks looked as healthy as a busy one.
+        stamps=[stamp for i in source_items if (stamp:=timestamp(i.get('published_at'))) and stamp<=at]
+        row['latest_published_at']=max(stamps).isoformat() if stamps else None
     for item in items:
         item['checked_at'] = at.isoformat()
     # Service/local news stays in the report even when campus events dominate.

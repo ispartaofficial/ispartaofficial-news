@@ -89,7 +89,7 @@ def official_locality(item, combined):
 def turkish_day(value):
     months = {norm(k): v for k, v in MONTHS.items()}
     match = re.fullmatch(r'(\d{1,2})\s+(' + '|'.join(months) +
-                         r')\s+(20\d{2})(?:\s+(?:pazartesi|sali|çarşamba|perşembe|cuma|cumartesi|pazar))?', norm(value))
+                         r')\s+(20\d{2})(?:\s+(?:pazartesi|sali|çarşamba|perşembe|cuma|cumartesi|pazar))?(?:,? \d{1,2}:\d{2})?', norm(value))
     if not match:
         return None
     try:

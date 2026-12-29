@@ -122,7 +122,8 @@ def test_the_registry_stays_at_forty_records_and_every_source_is_still_read():
     assert len(enabled) == 40
     assert [m['id'] for m in RECORDS['haberler-isparta']['members']] == ['sondakika-isparta']
     assert [m['id'] for m in RECORDS['biletinial-isparta']['members']] == ['biletinial-isparta-sahne']
-    assert len(SOURCES) == 42 and {'haberler-isparta', 'sondakika-isparta', 'dha-isparta',
+    # 30 Dec 2026: three sources joined as members (test_night_review_2026_12_30.py).
+    assert len(SOURCES) == 45 and {'haberler-isparta', 'sondakika-isparta', 'dha-isparta',
                                    'biletinial-isparta', 'biletinial-isparta-sahne'} <= set(SOURCES)
     # The merged theatre list is read as before the merge (29 Dec 2026: up to 40 shows).
     stage = SOURCES['biletinial-isparta-sahne']

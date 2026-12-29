@@ -18,6 +18,16 @@ MONTHS = {name: i for i, name in enumerate(('ocak', 'şubat', 'mart', 'nisan', '
 DISTRICTS = ('eğirdir', 'gelendost', 'keçiborlu', 'senirkent', 'sütçüler',
              'şarkikaraağaç', 'uluborlu', 'yalvaç', 'yenişarbademli', 'atabey')
 OUTSIDE = r'\b(?:antalya|ankara|istanbul|izmir|bursa|balikesir|bilecik|denizli|afyonkarahisar|burdur)\b'
+# Every other province, and wording that marks a national story. Either one stops
+# a publisher's bare "Isparta" section label from counting as local evidence.
+OTHER_PROVINCE = re.compile(r'\b(?:adana|adiyaman|afyon\w*|ağri|aksaray|amasya|ankara|antalya|ardahan|artvin|aydin|balikesir|bartin'
+    r'|batman|bayburt|bilecik|bingöl|bitlis|bolu|burdur|bursa|çanakkale|çankiri|çorum|denizli|diyarbakir|düzce|edirne|elaziğ'
+    r'|erzincan|erzurum|eskişehir|gaziantep|giresun|gümüşhane|hakkari|hatay|iğdir|istanbul|izmir|kahramanmaraş|karabük|karaman'
+    r'|kars|kastamonu|kayseri|kirikkale|kirklareli|kirşehir|kilis|kocaeli|konya|kütahya|malatya|manisa|mardin|mersin|muğla|muş'
+    r'|nevşehir|niğde|ordu|osmaniye|rize|sakarya|samsun|siirt|sinop|sivas|şanliurfa|şirnak|tekirdağ|tokat|trabzon|tunceli|uşak'
+    r'|van|yalova|yozgat|zonguldak|kibris)\b')
+NATIONAL = re.compile(r'\b(?:türkiye\w*|ülke (?:genel|çap)\w*|yurt genel\w*|bakan(?:i|lik|liği|liğ\w*)?|cumhurbaşkan\w*|tbmm|81 il'
+                      r'|resmi gazete|emekli maaş\w*|asgari ücret|katalo[gğ]\w*)\b')
 # Publisher-assigned paid/promotional sections (normalized). A news site's own
 # label is the evidence; promotional wording in the body alone is not.
 # News agencies as re-publishers name them (normalized: İ/ı -> i, casefolded).
@@ -148,7 +158,7 @@ def source_sections(soup, url):
         for entry in data if isinstance(data, list) else [data]:
             section = entry.get('articleSection') if isinstance(entry, dict) else None
             labels += section if isinstance(section, list) else [section]
-    labels += [text(a) for a in soup.select('.breadcrumb a, nav[aria-label=breadcrumb] a')
+    labels += [text(a) for a in soup.select('.breadcrumb a, nav[aria-label=breadcrumb] a, [class*=breadcrumb] a')
                if public_link(a.get('href'), url) != canonical(url)]
     return [label for label in labels if isinstance(label, str) and label.strip()]
 
@@ -163,7 +173,11 @@ def article(html, url, source):
     if not body:
         raise ValueError('article_body_missing')
     item = base_item(source, text(title), ' '.join(body), kind='news', key=canonical(url), url=url)
-    if any(ADVERTORIAL_SECTION.search(norm(label)) for label in source_sections(soup, url)):
+    sections = [norm(label) for label in source_sections(soup, url)]
+    # 29 Dec 2026: a local paper files "Cumhuriyet Caddesi'ne ışıklı yaya geçidi"
+    # under Isparta and never writes the city's name; research.publisher_locality.
+    item['section_locality'] = 'isparta' in sections
+    if any(ADVERTORIAL_SECTION.search(label) for label in sections):
         item['parser_holds'].append('advertorial_section')
     if source.get('agency_byline_selector'):
         # 24 Dec 2026: a re-publisher (Haberler.com, Sondakika.com) is read for
