@@ -64,6 +64,35 @@ def test_a_held_story_is_kept_and_named_on_the_panel_without_a_card(tmp_path):
         assert summary(store, AT + timedelta(hours=49))['political_review'] == []
 
 
+MEETING = news('BAŞKAN BAŞDEĞİRMEN’DEN ISPARTA’NIN GELECEĞİ İÇİN ANKARA’DA ÖNEMLİ TEMAS!',
+               'https://www.bomba32.com/baskan-basdegirmenden-ankarada-temas',
+               'Isparta Belediye Başkanı Şükrü Başdeğirmen, Ankara’da Çevre, Şehircilik ve İklim Değişikliği Bakanı Murat '
+               'Kurum’u makamında ziyaret etti. Görüşmede Isparta’da devam eden yatırımlar, hayata geçirilmesi planlanan '
+               'projeler ve şehrin geleceğine yönelik çalışmalar ele alındı.')
+COPY = {**news('Başdeğirmen’den Isparta’nın Geleceği İçin Ankara’da Önemli Temas',
+               'https://www.demokrat32.com/basdegirmenden-ankarada-temas', MEETING['description']),
+        'source_id': 'demokrat32', 'source_name': 'Demokrat32'}
+
+
+@pytest.mark.parametrize('status,asked', [('published', [STAND]), ('uncertain', [STAND]),
+                                          ('blocked_source', [STAND, MEETING['url'], COPY['url']])])
+def test_the_owner_is_not_asked_about_a_report_that_already_went_out(tmp_path, status, asked):
+    """30 Dec 2026: "yayınlansın mı?" was asked of a report published two days before."""
+    with closing(Store(tmp_path / 'state.sqlite')) as store:
+        for item in (MEETING, COPY, PARTY):
+            store.upsert(item, AT.isoformat())
+        key = next(i['id'] for i in store.items() if i['url'] == MEETING['url'])
+        post = {'id': '1' * 24, 'item_id': key, 'revision': 1, 'kind': 'news', 'due_at': AT.isoformat(),
+                'title': MEETING['title'], 'slides': [{'title': MEETING['title'], 'body': MEETING['description']}]}
+        with store.db:
+            store.db.execute('INSERT INTO posts(id,item_id,revision,kind,due_at,status,payload) VALUES (?,?,?,?,?,?,?)',
+                             (post['id'], key, 1, 'news', AT.isoformat(), status, json.dumps(post)))
+        result = summary(store, AT)
+        assert {row['url'] for row in result['political_review']} == set(asked)
+        # The hold itself is unchanged: all three are still kept from publication.
+        assert result['editorial_holds'][political.REASON] == 3
+
+
 def test_only_the_owners_recorded_words_release_exactly_that_story(tmp_path):
     path = tmp_path / 'approvals.json'
     path.write_text(json.dumps([{'url': STAND, 'owner_statement': 'Evet, paylaş', 'recorded_on': '2026-12-29'}]),
