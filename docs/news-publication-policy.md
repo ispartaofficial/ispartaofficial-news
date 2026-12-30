@@ -114,7 +114,8 @@ nöbetçi eczane story'siyle (`docs/daily-pharmacy-story.md`) paylaşılıyor.
   sorulur (`news_engine/political.py`; Seferihisar'daki kuralın aynısı). Atama
   haberindeki "Cumhurbaşkanı … imzasıyla" kalıbı ve merhum 9. Cumhurbaşkanı Süleyman
   Demirel tek başına engellemez. Bekleyenler panelde `operations.political_review`
-  altında adıyla durur. Onay, `config/political-approvals.json` dosyasına haber
+  altında adıyla durur; daha önce kendisi veya başka kaynaktaki kopyası paylaşılmış
+  haber bir daha çıkamayacağı için bu listeye girmez (30 Aralık 2026). Onay, `config/political-approvals.json` dosyasına haber
   adresi, Sahip'in kendi sözü ve tarihle PR üzerinden yazılır.
 
 Bu kapı her araştırma turunda ve her yayın denemesinden önce `prepare` içinde
