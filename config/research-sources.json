@@ -6,7 +6,7 @@
     "recorded_on": "2026-12-24",
     "scope": "Fotoğraf: her kaynağın yalnız kendi haber/etkinlik sayfasındaki kendi fotoğrafları, kendi görsel sunucusundan; robots.txt kurallarına uyarak",
     "condition": "Kaynak belirtilerek kullanılır; kart açıklamasında \"Fotoğraf: <kaynak>\" satırı zorunlu, eksikse kart bekler",
-    "owner_statement": "Diğerlerinden de izin aldım / Tüm kaynaklardan fotoğraf iznimiz var / Tüm mevcut kaynaklar bugün ki ler dahil",
+    "owner_statement": "Diğerlerinden de izin aldım / Tüm kaynaklardan fotoğraf iznimiz var / Tüm mevcut kaynaklar bugün ki ler dahil / 30 Aralık 2026: Soru: \"Isparta Manşet, Yalvaç Haber, Yenişarbademli Belediyesi ve İLKSES'in fotoğraflarını kullanma iznin var mı?\" Sahip: \"İznim var\"",
     "credits": {
       "bomba32": "Bomba32",
       "demokrat32": "Demokrat32",
@@ -49,7 +49,10 @@
       "isparta-meb": "Isparta İl Millî Eğitim Müdürlüğü",
       "haberler-isparta": "Haberler.com",
       "sondakika-isparta": "Sondakika.com",
-      "dha-isparta": "DHA"
+      "dha-isparta": "DHA",
+      "ispartamanset": "Isparta Manşet",
+      "yalvachaber": "Yalvaç Haber",
+      "yenisarbademli-belediye": "Yenişarbademli Belediyesi"
     }
   },
   "sources": [
@@ -129,8 +132,8 @@
           "body_selector": "#article-text",
           "date_selector": "meta[property='article:published_time']",
           "max_details": 12,
-          "photos_pending_permission": true,
-          "note": "30 Aralık 2026: Sahip'in \"başka kaynaklar araştırıp ekle\" isteğiyle eklendi. Fotoğraf izni henüz bildirilmedi; izin gelene kadar fotoğrafı kullanılmaz."
+          "photo_check": "photograph_only",
+          "note": "30 Aralık 2026: Sahip'in \"başka kaynaklar araştırıp ekle\" isteğiyle eklendi. Fotoğraf izni aynı gün kaydedildi (photo_permission_all)."
         },
         {
           "id": "yalvachaber",
@@ -142,8 +145,8 @@
           "body_selector": ".article-body",
           "date_selector": "meta[property='article:published_time']",
           "max_details": 8,
-          "photos_pending_permission": true,
-          "note": "30 Aralık 2026: aynı istekle eklendi. Fotoğraf izni henüz bildirilmedi."
+          "photo_check": "photograph_only",
+          "note": "30 Aralık 2026: aynı istekle eklendi. Fotoğraf izni aynı gün kaydedildi."
         }
       ]
     },
@@ -841,14 +844,13 @@
           "date_selector": ".innerPageNewsDetail .meta-date",
           "allow_missing_robots": true,
           "max_details": 3,
-          "photos_pending_permission": true,
           "feeds": [
             {
               "kind": "news",
               "selector": ".swiper-slide > a[href*='haber/'][href$='.html']"
             }
           ],
-          "note": "30 Aralık 2026: aynı istekle eklendi; robots.txt yok (404). Fotoğraf izni henüz bildirilmedi."
+          "note": "30 Aralık 2026: aynı istekle eklendi; robots.txt yok (404). Fotoğraf izni aynı gün kaydedildi."
         }
       ]
     },

@@ -3,7 +3,7 @@
 Found by reading every source live and comparing what was held with why.
 """
 import json
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -137,14 +137,72 @@ def test_a_long_tour_keeps_only_its_isparta_session():
 NEW = ('ispartamanset', 'yalvachaber', 'yenisarbademli-belediye')
 
 
-def test_new_sources_are_read_but_lend_no_photograph_before_their_permission(tmp_path, monkeypatch):
+def test_new_sources_lend_their_photographs_once_permission_is_recorded(tmp_path, monkeypatch):
     monkeypatch.setenv('SOURCE_PHOTOS_ENABLED', 'true')
-    assert all(SOURCES[sid]['photos_pending_permission'] is True for sid in NEW)
+    assert not any('photos_pending_permission' in SOURCES[sid] for sid in NEW)
+    assert [ENGINE[sid]['photo_credit'] for sid in NEW] == ['Isparta Manşet', 'Yalvaç Haber', 'Yenişarbademli Belediyesi']
     assert not ENGINE['ispartamanset']['reviewed_local_scope'] and not ENGINE['yalvachaber']['reviewed_local_scope']
     store = Store(tmp_path / 's.sqlite')
     try:
         photos = SourcePhotos(store, AT, tmp_path, list(ENGINE.values()))
+        assert set(NEW) <= set(photos.sources)
+        # The rule for the next new source.
+        waiting = [{**s, 'photos_pending_permission': True} if s['id'] in NEW else s for s in ENGINE.values()]
+        photos = SourcePhotos(store, AT, tmp_path, waiting)
         assert not set(NEW) & set(photos.sources) and 'kanal32' in photos.sources
+    finally:
+        store.close()
+
+
+MANSET = 'https://www.ispartamanset.com/egirdir-de-bozulan-yollar-yenileniyor'
+
+
+def manset_page(gallery=''):
+    return f'''<html><head><meta property="article:published_time" content="2026-12-29T14:00:00+03:00">
+<meta property="og:image" content="http://ispartamanset.com/uploads/kapak.webp"></head><body>
+<article class="article"><h1>Eğirdir’de bozulan yollar yenileniyor</h1><img src="/uploads/kapak.webp">
+<section class="isparta-article"><div class="article-body" id="article-text"><p>Eğirdir Belediyesi ekipleri mahalle
+yollarında greyder çalışması yaptı ve bozulan yolları yeniledi.</p></div></section>{gallery}
+<a class="next-story-bar" href="/baska"><img src="/uploads/baska.webp"></a></article></body></html>'''
+
+
+GALLERY = ('<div class="article-photo-gallery"><button><img src="/uploads/bir.webp"></button>'
+           '<button><img src="/uploads/iki.webp"></button><button><img src="/uploads/uc.webp"></button></div>')
+
+
+def test_isparta_mansets_own_gallery_comes_before_its_lettered_cover():
+    from isparta.readers import article
+    from news_engine.source_photos import candidate_urls
+    source = ENGINE['ispartamanset']
+    item = article(manset_page(), MANSET, SOURCES['ispartamanset'])
+    names = lambda html: [url.rsplit('/', 1)[-1] for url in candidate_urls(html, MANSET, item, source)]
+    assert names(manset_page(GALLERY)) == ['bir.webp', 'iki.webp'] and names(manset_page()) == ['kapak.webp']
+
+
+@pytest.mark.parametrize('lettered', [True, False])
+def test_a_lettered_cover_waits_and_is_not_read_again_in_the_next_run(tmp_path, monkeypatch, lettered):
+    import io
+    from unittest.mock import Mock
+    from PIL import Image
+    from isparta.readers import article
+    from news_engine.visual_match import MatchRejected
+    monkeypatch.setenv('SOURCE_PHOTOS_ENABLED', 'true')
+    check = Mock(side_effect=MatchRejected('Headline graphic') if lettered else None)
+    monkeypatch.setattr('news_engine.source_photos.validate_news_photo', check)
+    raw = io.BytesIO(); Image.effect_noise((900, 506), 60).convert('RGB').save(raw, format='JPEG')
+    fetcher = Mock(); fetcher.get.return_value = (manset_page(), MANSET)
+    fetcher.image.side_effect = lambda url: (raw.getvalue(), url)
+    store = Store(tmp_path / 's.sqlite')
+    try:
+        row = {**article(manset_page(), MANSET, SOURCES['ispartamanset']), 'source_name': 'Isparta Manşet', 'category': 'news'}
+        store.upsert(row, AT.isoformat())
+        item, = store.items()
+        read = lambda at: SourcePhotos(store, at, tmp_path / 'p', list(ENGINE.values()), fetcher=fetcher).article_image(item)
+        assert bool(read(AT)) is not lettered
+        assert [call.args[1] for call in check.call_args_list] == ['article_photo']
+        if lettered:
+            read(AT + timedelta(minutes=30))
+            assert fetcher.image.call_count == 1
     finally:
         store.close()
 

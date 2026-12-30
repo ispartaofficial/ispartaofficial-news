@@ -24,6 +24,9 @@ ARTICLE_SCOPES = {
 # These publishers supply natural originals as direct body paragraphs; their
 # OpenGraph hero is often a headline collage (30 Oct: Ethem amca, Yiğit).
 INLINE = {sid: '.article-text > p > img[src]' for sid in ('haber32', 'bomba32', 'demokrat32', 'uyan32')}
+# 30 Dec 2026: Isparta Manşet letters every cover but shows the clean photographs
+# in the story's own gallery and text, which its body selector does not span.
+GALLERY = {'ispartamanset': ('article.article', '.article-photo-gallery img[src], .article-body img[src]')}
 # Municipal and district portals put their own event photos in the body.
 PAGE_READERS = {'archive_article': archive_article, 'official_portal': official_article}
 
@@ -33,7 +36,10 @@ def profile(source):
     if reader not in ('article', 'sdu', 'isubu', 'ticketing', 'listed_sessions', *PAGE_READERS):
         return {}
     inline = INLINE.get(source['id']) or ('img[src]' if reader in PAGE_READERS else None)
+    scope, gallery = GALLERY.get(source['id'], (None, None))
+    inline = gallery or inline
     return {'photo_identity_reader': VERSION,
+            **({'photo_inline_scope': scope} if scope else {}),
             **({'photo_article_selector': ARTICLE_SCOPES[source['id']]}
                if source['id'] in ARTICLE_SCOPES else {}),
             **({'photo_inline_selector': inline} if inline else {})}

@@ -164,7 +164,8 @@ def candidate_urls(html,final_url,item,source):
     # The reviewed body can be a sibling of the hero wrapper. Bind its direct
     # paragraphs to the exact body already parsed for this article; do not
     # expand to sidebars, comments or a second infinite-scroll article.
-    body = soup.select_one(source['body_selector']) if source.get('body_selector') else None
+    scope = source.get('photo_inline_scope') or source.get('body_selector')
+    body = soup.select_one(scope) if scope else None
     inline = ([node for node in soup.select(source['photo_inline_selector'])
                if any(parent is body for parent in node.parents)]
               if body is not None and source.get('photo_inline_selector') else [])
@@ -512,7 +513,10 @@ class SourcePhotos:
         # original image: the checks below rank them and no longer refuse one.
         artwork=item.get('kind')=='event' and source.get('reader') in PROVIDER_ARTWORK
         own=item.get('kind')=='news' or artwork
-        obsolete = (('image_read',) if reviewed_ticket_source(source) else ()) + (('visual_subject','event_text') if own else ())
+        # A lettered cover stays lettered: reading it again in every run took the
+        # image slots of other stories (30 Dec 2026), so it waits like any failure.
+        strict=item.get('kind')=='news' and source.get('photo_check')=='photograph_only'
+        obsolete = (('image_read',) if reviewed_ticket_source(source) else ()) + (('visual_subject','event_text') if own and not strict else ())
         if own:self.unsettled.add(item['id'])
         if active(self.store,item,self.at,obsolete=obsolete):
             if waiting_stage(self.store,item)=='no_image':self.unsettled.discard(item['id'])
@@ -575,6 +579,15 @@ class SourcePhotos:
                     # away; the picture itself is never redrawn.
                     from .headline_band import without_band
                     image=without_band(image)
+                    if strict:
+                        # 30 Dec 2026, Isparta Manşet and Yalvaç Haber print their
+                        # headline, logo and follow strip on most covers. Such a
+                        # cover is no exception like the ones below: the file is
+                        # read for printed text and the card waits for a clean one.
+                        stage='visual_subject'
+                        validate_news_photo(image,ARTICLE_PHOTO)
+                        stage='cache_binding'
+                        return self.bind(item,url,image,expected)
                     try:
                         try:
                             validate_news_photo(image,expected)

@@ -122,7 +122,7 @@ Bütün kaynaklar canlı okundu ve tutulan her kaydın nedeni incelendi. Kayıtl
 
 **Tarihsiz duyuru.** Metninde yalnız geçmiş bir etkinlikten söz eden haber duyuru sayılmaz. Başlıkta etkinlik kelimesi, herhangi bir hizmet kelimesi (kesinti, başvuru, ihale, uyarı) veya geleceğe dönük ifade varsa haber eskisi gibi bekler.
 
-**Yeni kaynaklar** (`members`; 40 kayıt sınırı değişmedi): Isparta Manşet, Yalvaç Haber, Yenişarbademli Belediyesi. Üçü de robots.txt'ye uyar (belediyede dosya yok, 404). `photos_pending_permission`: Sahip'in 24 Aralık fotoğraf izni o günkü kaynakları kapsar; bu üçünün fotoğrafı izin bildirilene kadar kullanılmaz.
+**Yeni kaynaklar** (`members`; 40 kayıt sınırı değişmedi): Isparta Manşet, Yalvaç Haber, Yenişarbademli Belediyesi. Üçü de robots.txt'ye uyar (belediyede dosya yok, 404). Fotoğraf: Sahip 30 Aralık'ta bu üç kaynak için "İznim var" dedi (`photo_permission_all`); "Fotoğraf: <kaynak>" satırı zorunludur. Isparta Manşet neredeyse bütün kapaklarına manşetini, logosunu ve takip şeridini basıyor; önce haberin kendi galerisi ve metin içi fotoğrafları okunur (`source_images.GALLERY`). Isparta Manşet ve Yalvaç Haber'de `photo_check: photograph_only` geçerlidir: üzerinde yazı olan görsel kullanılmaz, kart temiz fotoğraf bekler ve aynı görsel 6 saat yeniden indirilmez. `photos_pending_permission` bundan sonra eklenecek izinsiz kaynaklar için kodda durur.
 
 **Bakılıp eklenmeyenler:** Isparta Gündem (son haber Nisan 2026), Isparta Son Haber (Aralık 2023), Eğirdir Haber (yalnız ulusal içerik), Isparta Haber (yanıt yok), Şarkikaraağaç Belediyesi (haber sayfasında tarih yok).
 
