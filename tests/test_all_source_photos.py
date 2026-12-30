@@ -40,7 +40,9 @@ def test_one_record_in_the_owners_words_names_a_credit_for_every_source():
     for words in ('Diğerlerinden de izin aldım', 'Tüm kaynaklardan fotoğraf iznimiz var',
                   'Tüm mevcut kaynaklar bugün ki ler dahil'):
         assert words in RECORD['owner_statement']
-    # A source added after that permission waits for its publisher's own yes.
+    # 30 Dec 2026, owner: "İznim var" for the three sources added that day.
+    assert RECORD['owner_statement'].endswith('Sahip: "İznim var"')
+    # A source added after that waits for its publisher's own yes.
     assert set(RECORD['credits']) == {s['id'] for s in reviewed_sources(CONFIG) if not s.get('photos_pending_permission')}
     assert all(ENGINE[sid]['photo_credit'] == credit for sid, credit in RECORD['credits'].items())
     assert RECORD['credits']['bomba32'] == 'Bomba32' and RECORD['credits']['biletinial-isparta-sahne'] == 'Biletinial'
