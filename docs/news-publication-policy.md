@@ -73,6 +73,11 @@ kendi story'siyle paylaşılır. Aşağıdaki üç/dört sınırı ve saat dilim
   sonra 45 dakika bekler.
 - **Story sınırları:** Elektrik kesintisi ve etkinlik story'lerinin günlük
   sınırları da kalktı.
+- **Hava ve eczane story'lerinin yeri (31 Aralık 2026):** Instagram bir hesaptan
+  24 saatte en fazla 50 paylaşım kabul eder. 30 Aralık'ta bu sınır 17.00'den önce
+  doldu ve nöbetçi eczane story'si gönderilemedi. Kullanıcının onayıyla son 2 yer
+  artık yalnız hava ve eczane story'lerinindir (`SERVICE_STORY_RESERVE`). Diğer
+  içerik bu yere dokunmaz; sığmayan haber sırada kalır, yer açılınca çıkar.
 
 ## 22 Kasım 2026: rutin servis listeleri ve çelişen tarihler haber kartı olmaz
 

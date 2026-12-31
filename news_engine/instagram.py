@@ -156,6 +156,10 @@ QUOTA_FULL = 'quota_full'
 # Meta's error reference: "reached maximum number of posts that is allowed to
 # be published by Content Publishing API". The request was refused, not lost.
 QUOTA_ERROR = (9, 2207042)
+# Room every other publication leaves for the 08:00 weather and the 17:00 duty
+# pharmacy story, one card each. It stays reserved all day: today's cards only
+# leave Meta's rolling 24 hours when tomorrow's are due.
+SERVICE_STORY_RESERVE = 2
 
 
 def quota_refused(exc: Exception) -> bool:
@@ -168,10 +172,14 @@ def quota_blocks(api, needed: int = 1) -> bool:
     26 Dec 2026: the account's 50th publication in 24 hours went out at 19:28;
     that post's story and the next two articles were then claimed, refused
     with HTTP 400 and lost as `uncertain`. An unreadable quota blocks nothing.
+
+    30 Dec 2026: news had used all 50 by 17:00 and the duty pharmacy story was
+    lost, so the service stories' room is never offered to anything else. Those
+    two stories do not call this function.
     """
     read = getattr(api, 'quota_left', None)
     left = read() if callable(read) else None
-    return type(left) is int and left < needed
+    return type(left) is int and left < needed + SERVICE_STORY_RESERVE
 
 
 def ai_generated(post: dict) -> bool:
