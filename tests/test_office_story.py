@@ -402,8 +402,8 @@ def test_state_validation_needs_only_the_standard_library():
 def test_a_story_waits_until_every_frame_fits_metas_quota(env, tmp_path, monkeypatch):
     store, queue = env
     write_story(queue, 31, frames=3)
-    monkeypatch.setattr(Graph, 'quota_used', 48)
+    monkeypatch.setattr(Graph, 'quota_used', 46)  # Two of the four left are reserved.
     result, graph = run(store, queue, SLOT + timedelta(minutes=20), tmp_path)
     assert result['status'] == 'quota_full' and graph.writes == [] and oq.story_rows(store) == []
-    monkeypatch.setattr(Graph, 'quota_used', 47)
+    monkeypatch.setattr(Graph, 'quota_used', 45)
     assert run(store, queue, SLOT + timedelta(minutes=22), tmp_path)[0]['status'] == 'published'

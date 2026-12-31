@@ -363,8 +363,8 @@ def test_state_validation_needs_only_the_standard_library():
 def test_a_full_meta_quota_leaves_the_office_post_unclaimed(env, tmp_path, monkeypatch):
     store, queue = env
     write_entry(queue, 17)
-    monkeypatch.setattr(Graph, 'quota_used', 50)
+    monkeypatch.setattr(Graph, 'quota_used', 48)  # The last two are the weather's and the pharmacy's.
     result, graph = run(store, queue, SLOT + timedelta(minutes=7), tmp_path)
     assert result['status'] == 'quota_full' and graph.writes == [] and oq.rows(store) == []
-    monkeypatch.setattr(Graph, 'quota_used', 49)
+    monkeypatch.setattr(Graph, 'quota_used', 47)
     assert run(store, queue, SLOT + timedelta(minutes=9), tmp_path)[0]['status'] == 'published'

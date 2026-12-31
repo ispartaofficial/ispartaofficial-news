@@ -4,12 +4,14 @@ The 50th publication in 24 hours was the last one accepted. Its story and the
 next two articles were claimed, refused with HTTP 400 and never sent again.
 """
 import json
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
 
 from news_engine import instagram
+from news_engine.domain import digest
 from news_engine.instagram import Instagram, MetaAPIError, publish_one
 from news_engine.operations import failed, safe_result, summary
 from news_engine.schedule import prepare
@@ -42,7 +44,7 @@ def open_claims(store):
     return [p for p in store.posts() if p['status'] in ('publishing', 'uncertain', 'published')]
 
 
-@pytest.mark.parametrize('left', [0, 1])
+@pytest.mark.parametrize('left', [0, 1, 2, 3])
 def test_a_full_quota_claims_nothing_and_the_card_waits(store, at, ready, left):
     meta = api(left)
     assert publish_one(store, at, SITE, ready, adapter=meta) == {'status': 'quota_full'}
@@ -50,10 +52,36 @@ def test_a_full_quota_claims_nothing_and_the_card_waits(store, at, ready, left):
     meta.call.assert_not_called()
     assert open_claims(store) == []
     # The next run with room publishes the same card.
-    assert publish_one(store, at, SITE, ready, adapter=api(2))['status'] == 'published'
+    assert publish_one(store, at, SITE, ready, adapter=api(4))['status'] == 'published'
 
 
-@pytest.mark.parametrize('left', [2, None])
+def test_news_leaves_room_for_the_weather_and_pharmacy_stories(store, at, ready):
+    """30 Dec 2026: the 50th publication was news and the 17:00 pharmacy story was lost."""
+    room = {'left': 5}
+    meta = api()
+    meta.quota_left.side_effect = lambda: room['left']
+
+    def publish(*args, **kwargs):
+        room['left'] -= 1
+        return {'id': str(70 + room['left'])}
+    meta.call.side_effect = publish
+    feed = publish_one(store, at, SITE, ready, adapter=meta)
+    story = publish_one(store, at, SITE, ready, story=True, adapter=meta, paired_story=True,
+                        target_id=digest(feed['post_id'] + ':story:0'))
+    assert (feed['status'], story['status']) == ('published', 'published') and room['left'] == 3
+    # One more story would fit, a pair would not; the last two are never offered.
+    assert not instagram.quota_blocks(meta) and instagram.quota_blocks(meta, 2)
+    room['left'] = instagram.SERVICE_STORY_RESERVE
+    assert instagram.quota_blocks(meta)
+
+
+@pytest.mark.parametrize('module', ['weather', 'pharmacy'])
+def test_the_service_stories_may_use_the_reserved_room(module):
+    source = (Path(instagram.__file__).parent / f'{module}.py').read_text(encoding='utf-8')
+    assert 'quota_blocks' not in source
+
+
+@pytest.mark.parametrize('left', [4, None])
 def test_room_or_an_unreadable_quota_does_not_stop_publication(store, at, ready, left):
     assert publish_one(store, at, SITE, ready, adapter=api(left))['status'] == 'published'
 
