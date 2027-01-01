@@ -1,0 +1,31 @@
+{
+  "version": "office-queue-v1",
+  "office_content_id": 270101,
+  "kind": "story",
+  "scheduled_local": "2027-01-01T11:00",
+  "timezone": "Europe/Istanbul",
+  "slides": [
+    "01.jpg",
+    "02.jpg"
+  ],
+  "slide_sha256": {
+    "01.jpg": "1a8235fb55285d59ec845f386c14c4ddc38e5523654f59150b0e4b8f06362efd",
+    "02.jpg": "a6c07982c54e833dda65cd52f8077a28deaee6afb6ad32e81918f49f0086e07a"
+  },
+  "credit": "Kaynak: Beyazperde · Cinema Pink İyaşPark seansları",
+  "sources": [
+    "https://www.beyazperde.com/sinemalar/sinema-T0140/"
+  ],
+  "approval": {
+    "by": "Sahip",
+    "words": "Onaya sunmadan paylaşabilirsin",
+    "date": "2026-12-14"
+  },
+  "ai_generated": false,
+  "title": "Bugün sinemada · 1 Ocak 2027 Cuma",
+  "alt_text": {
+    "01.jpg": "Bugün sinemada, Cinema Pink İyaşPark, 1 Ocak 2027 Cuma: Rafadan Tayfa: Gordion (13:30, 14:00, 15:30, 16:00, 18:00); 2 Aile Arasında (14:00, 17:00, 21:00); Avengers: Doomsday (14:30, 17:30, 20:30, 21:30). Seanslar değişebilir. Kaynak: Beyazperde.",
+    "02.jpg": "Bugün sinemada, Cinema Pink İyaşPark, 1 Ocak 2027 Cuma: Dune: Çöl Gezegeni Bölüm Üç (15:00); Kazım: Yarım Kalan (17:30, 20:30). Seanslar değişebilir. Kaynak: Beyazperde."
+  },
+  "note": "Seanslar değişebilir. Kaynak: Beyazperde"
+}
